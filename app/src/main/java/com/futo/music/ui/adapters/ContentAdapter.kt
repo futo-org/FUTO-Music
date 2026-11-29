@@ -30,7 +30,7 @@ class ContentAdapter(val onCreate: ((hold: ContentAdapter.ViewHolder)->Unit)?, v
             PlayableType.Track.value -> ViewHolder(ContentTrackGridView(parent, settings.listView))
             PlayableType.Artist.value -> ViewHolder(ContentArtistGridView(parent, settings.listView))
             PlayableType.Album.value -> ViewHolder(ContentAlbumGridView(parent, settings.listView))
-            PlayableType.Playlist.value -> ViewHolder(ContentPlaylistGridView(parent))
+            PlayableType.Playlist.value -> ViewHolder(if (settings.listView) ContentAlbumGridView(parent, true) else ContentPlaylistGridView(parent))
             PlayableType.Vibe.value -> ViewHolder(ContentAlbumGridView(parent))
             else -> throw NotImplementedError();
         }

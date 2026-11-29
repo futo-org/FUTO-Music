@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tab_overview">Home</string>
+    <string name="home_tab_artists">Artists</string>
+    <string name="home_tab_albums">Albums</string>
+    <string name="home_tab_songs">Songs</string>
+    <string name="home_tab_playlists">Playlists</string>
+    <string name="home_new_playlist">New playlist</string>
+    <string name="collection_empty_title">Nothing here yet</string>
+    <string name="collection_empty_message">Music added to your library will appear here.</string>
+    <string name="collection_empty_playlists">Create a playlist to start collecting your favorites.</string>
+    <string name="collection_no_matches">No matches</string>
+    <string name="collection_change_filter">Try another name or clear the filter.</string>
+    <string name="collection_loading">Loading your library…</string>
+    <string name="collection_load_error">Couldn’t load your library</string>
+    <string name="collection_retry">Select the tab again to retry.</string>
+    <string name="collection_show_grid">Show as grid</string>
+    <string name="collection_show_list">Show as list</string>
+    <string name="collection_sort">Sort collection</string>
+    <string name="collection_fast_scroll">Fast scroll</string>
+    <string name="collection_fast_scroll_position">Fast scroll: %1$s</string>
+    <string name="collection_never_played">Never played</string>
+    <string name="collection_unknown_date">Unknown date</string>
+    <plurals name="collection_scroll_tracks">
+        <item quantity="one">%s track</item>
+        <item quantity="other">%s tracks</item>
+    </plurals>
+    <plurals name="collection_scroll_plays">
+        <item quantity="one">%s play</item>
+        <item quantity="other">%s plays</item>
+    </plurals>
+    <plurals name="collection_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <style name="HomeTabText" parent="TextAppearance.AppCompat.Caption">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">@font/inter_medium</item>
+    </style>
+</resources>

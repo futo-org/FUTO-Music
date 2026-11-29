@@ -11,6 +11,7 @@ import androidx.core.view.updateLayoutParams
 import com.futo.music.R
 import com.futo.music.constructs.Event1
 import com.futo.music.dp
+import com.futo.music.toHumanTimeIndicator
 import com.futo.music.models.playable.Album
 import com.futo.music.models.playable.IPlayable
 import com.futo.music.models.playable.Vibe
@@ -112,6 +113,12 @@ class ContentAlbumGridView(viewGroup: ViewGroup, val asList: Boolean = false) : 
                 textCount.text = "";
                 textCount.isVisible = false;
             }
+        }
+        else if (playable is DBPlaylist) {
+            textCount.text = playable.trackCount.coerceAtLeast(0).toString()
+            textCount.isVisible = true
+            textMeta.text = playable.trackDurations.coerceAtLeast(0).toHumanTimeIndicator()
+            textMeta.isVisible = !_hideMetadata && playable.trackDurations > 0
         }
         else if(playable is Vibe) {
             textCount.text = playable.singles.size.toString();

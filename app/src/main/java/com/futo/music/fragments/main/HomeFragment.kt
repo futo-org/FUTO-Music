@@ -5,6 +5,8 @@ import android.os.Parcelable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -35,17 +37,34 @@ import com.futo.music.storage.db.DBPlaylist
 import com.futo.music.storage.db.DBTrack
 import com.futo.music.ui.buttons.RoundButton
 import com.futo.music.ui.buttons.StandardButton
+import com.futo.music.ui.views.collections.CollectionBrowserView
+import com.futo.music.dp
 import com.futo.music.ui.views.containers.ContentGrid
+import com.google.android.material.tabs.TabLayout
+import com.futo.music.logging.Logger
 import com.futo.music.ui.views.general.SearchBarView
 import com.futo.music.ui.views.general.SortDropdownType
 import com.futo.music.ui.views.progress.ProgressBar
 import com.futo.music.ui.views.topbars.GeneralTopBarView
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.OffsetDateTime
 
 class HomeFragment: MainFragment() {
+    private enum class HomeTab(val title: Int, val icon: Int) {
+        Overview(R.string.home_tab_overview, R.drawable.ic_home),
+        Artists(R.string.home_tab_artists, R.drawable.ic_artist),
+        Albums(R.string.home_tab_albums, R.drawable.ic_album),
+        Songs(R.string.home_tab_songs, R.drawable.ic_music_note),
+        Playlists(R.string.home_tab_playlists, R.drawable.ic_playlist)
+    }
+
+    private var selectedTab = HomeTab.Overview
+    private var collectionStates = Bundle()
+
     override val isMainView : Boolean = true;
     override val isTab: Boolean = true;
     override val hasBottomBar: Boolean get() = true;
@@ -95,6 +114,12 @@ class HomeFragment: MainFragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            selectedTab = HomeTab.entries.firstOrNull { it.name == savedInstanceState.getString("homeTab") }
+                ?: selectedTab
+            collectionStates = savedInstanceState.getBundle("homeCollections") ?: collectionStates
+        }
+
 
         StateDatabase.instance.onLibraryUpdated.subscribe(this) {
             clearCache();
@@ -103,6 +128,13 @@ class HomeFragment: MainFragment() {
             }
         }
 
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        _view?.saveCollectionStates()
+        outState.putString("homeTab", selectedTab.name)
+        outState.putBundle("homeCollections", collectionStates)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
@@ -140,6 +172,8 @@ class HomeFragment: MainFragment() {
     override fun onDestroyMainView() {
         super.onDestroyMainView();
         StateLibrary.instance.onSyncCompleted.remove("homeFrag");
+        _view?.disposeCollections()
+
 
         _recentStateSave = _view?.gridRecent?.recycler?.layoutManager?.onSaveInstanceState();
         _playlistStateSave = _view?.gridPlaylists?.recycler?.layoutManager?.onSaveInstanceState();
@@ -154,6 +188,14 @@ class HomeFragment: MainFragment() {
 
 
     class FragView(frag: HomeFragment, inflater: LayoutInflater): MainFragView<HomeFragment>(frag, inflater, R.layout.fragment_home) {
+
+        private val collectionViews = mutableMapOf<HomeTab, CollectionBrowserView>()
+        private val loadedTabs = mutableSetOf<HomeTab>()
+        private var collectionJob: Job? = null
+        private val tabs: TabLayout
+        private val collectionContainer: FrameLayout
+        private val collectionPages: FrameLayout
+        private val createPlaylist: ImageButton
 
         val scroller: ScrollView;
         val search: SearchBarView;
@@ -175,6 +217,10 @@ class HomeFragment: MainFragment() {
 
 
         init {
+            tabs = findViewById(R.id.home_tabs)
+            collectionContainer = findViewById(R.id.home_collection_container)
+            collectionPages = findViewById(R.id.home_collection_pages)
+            createPlaylist = findViewById(R.id.home_create_playlist)
             search = findViewById(R.id.view_search);
             scroller = findViewById(R.id.scroller);
             gridRecent = findViewById(R.id.grid_recent);
@@ -349,6 +395,96 @@ class HomeFragment: MainFragment() {
                 ), true)
             }
 
+            HomeTab.entries.forEach { tab ->
+                tabs.addTab(tabs.newTab()
+                    .setText(tab.title)
+                    .setIcon(tab.icon)
+                    .setCustomView(R.layout.view_home_tab), false)
+            }
+            createPlaylist.setOnClickListener { showNewPlaylistDialog() }
+            tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+                override fun onTabSelected(tab: TabLayout.Tab) {
+                    showTab(HomeTab.entries[tab.position])
+                }
+                override fun onTabUnselected(tab: TabLayout.Tab) {
+                    search.closeKeyboard(fragment.activity)
+                    collectionViews[HomeTab.entries[tab.position]]?.search?.closeKeyboard(fragment.activity)
+                }
+                override fun onTabReselected(tab: TabLayout.Tab) {
+                    if (fragment.selectedTab != HomeTab.Overview) reloadCollection()
+                }
+            })
+            tabs.getTabAt(fragment.selectedTab.ordinal)?.select()
+        }
+
+        private fun showTab(tab: HomeTab) {
+            collectionJob?.cancel()
+            fragment.selectedTab = tab
+            scroller.isVisible = tab == HomeTab.Overview
+            collectionContainer.isVisible = tab != HomeTab.Overview
+            createPlaylist.isVisible = tab == HomeTab.Playlists
+            collectionViews.values.forEach { it.isVisible = false }
+            if (tab != HomeTab.Overview) {
+                val browser = collectionViews.getOrPut(tab) {
+                    CollectionBrowserView(context).apply {
+                        setSort(SortDropdownType.Alphabetic)
+                        setListView(tab == HomeTab.Songs || tab == HomeTab.Artists || Settings.instance.general.preferListView)
+                        if (tab == HomeTab.Playlists) {
+                            setEmptyMessage(context.getString(R.string.collection_empty_title), context.getString(R.string.collection_empty_playlists))
+                            grid.recycler.apply {
+                                clipToPadding = false
+                                setPadding(paddingLeft, paddingTop, paddingRight, 88.dp(resources))
+                            }
+                        }
+                        fragment.collectionStates.getBundle(tab.name)?.let { restoreBrowserState(it) }
+                        onClick.subscribe { it.openPlayable(fragment) }
+                        onLongClick.subscribe { it.openPlayable(fragment, true) }
+                        collectionPages.addView(this, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    }
+                }
+                browser.isVisible = true
+            }
+            updateContent()
+        }
+
+        private fun reloadCollection() {
+            val tab = fragment.selectedTab
+            val browser = collectionViews[tab] ?: return
+            collectionJob?.cancel()
+            if (tab !in loadedTabs) browser.setLoading()
+            collectionJob = fragment.lifecycleScope.launch {
+                try {
+                    val items: List<IPlayable> = withContext(Dispatchers.IO) {
+                        val database = StateDatabase.instance
+                        when (tab) {
+                            HomeTab.Artists -> database.getArtists()
+                            HomeTab.Albums -> database.getAlbums()
+                            HomeTab.Songs -> database.getAllTracks()
+                            HomeTab.Playlists -> database.getPlaylists()
+                            HomeTab.Overview -> emptyList()
+                        }
+                    }
+                    if (fragment._view !== this@FragView || fragment.selectedTab != tab) return@launch
+                    browser.setData(items, tracksOnly = tab == HomeTab.Songs)
+                    loadedTabs.add(tab)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Logger.e("HomeTabs", "Failed to load collection", error)
+                    if (fragment._view === this@FragView) browser.showError()
+                }
+            }
+        }
+
+        fun saveCollectionStates() {
+            collectionViews.forEach { (tab, browser) ->
+                fragment.collectionStates.putBundle(tab.name, browser.saveBrowserState())
+            }
+        }
+
+        fun disposeCollections() {
+            saveCollectionStates()
+            collectionJob?.cancel()
         }
 
         fun showNewPlaylistDialog() {
@@ -359,6 +495,10 @@ class HomeFragment: MainFragment() {
         }
 
         fun updateContent() {
+            if (fragment.selectedTab != HomeTab.Overview) {
+                reloadCollection()
+                return
+            }
             fragment.lifecycleScope.launch(Dispatchers.IO) {
                 fragment._dataCacheTime?.let {
                     if(it < StateApp.instance.homeRefreshTime) {
@@ -543,6 +683,10 @@ class HomeFragment: MainFragment() {
         }
 
         fun onHide() {
+            saveCollectionStates()
+            collectionJob?.cancel()
+            search.closeKeyboard(fragment.activity)
+            collectionViews[fragment.selectedTab]?.search?.closeKeyboard(fragment.activity)
             StateAnnouncement.instance.onAnnouncementChanged.remove(this);
         }
 

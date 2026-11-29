@@ -2,6 +2,7 @@ package com.futo.music.ui.views.general
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.os.Parcelable
 import android.util.AttributeSet
 import android.view.inputmethod.InputMethodManager
@@ -10,8 +11,10 @@ import android.widget.ImageView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
 import androidx.core.widget.addTextChangedListener
+import androidx.core.content.ContextCompat
 import com.futo.music.R
 import com.futo.music.constructs.Event1
+import com.futo.music.dp
 import com.futo.music.logging.Logger
 
 class SearchBarView: ConstraintLayout {
@@ -45,13 +48,13 @@ class SearchBarView: ConstraintLayout {
             _text.setHint(attrHint);
 
         if(background > 0)
-            setBackgroundResource(background);
+            setRootBackground(background);
+        else
+            _root.background = _root.background?.mutate();
+        attrArr.recycle();
 
         _text.onFocusChangeListener = OnFocusChangeListener({ view, focused ->
-            if(focused)
-                _root.setBackgroundResource(R.drawable.background_bar_round_active_4dp);
-            else
-                _root.setBackgroundResource(R.drawable.background_bar_round_4dp);
+            updateFocusBackground(focused);
             onFocusChange.emit(focused);
         });
 
@@ -77,6 +80,15 @@ class SearchBarView: ConstraintLayout {
 
     fun setRootBackground(id: Int) {
         _root.setBackgroundResource(id);
+        _root.background = _root.background?.mutate();
+        updateFocusBackground(_text.hasFocus());
+    }
+
+    private fun updateFocusBackground(focused: Boolean) {
+        (_root.background as? GradientDrawable)?.setStroke(
+            if (focused) 1.dp(resources) else 0,
+            ContextCompat.getColor(context, R.color.colorPrimary)
+        );
     }
 
     fun clear() {

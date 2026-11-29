@@ -20,7 +20,7 @@
         app:layout_constraintRight_toRightOf="parent"
         android:fontFamily="@font/inter_regular"
         android:textColorHint="#444444"
-        android:background="@drawable/background_bar_transparant_71_round_4dp"
+        android:background="@null"
         android:backgroundTint="@null"
         android:foreground="@color/transparent"
         android:paddingLeft="10dp"
