@@ -25,6 +25,8 @@ import com.futo.music.RootApplication
 import com.futo.music.activities.MainActivity
 import com.futo.music.logging.Logger
 import com.futo.music.logic.PlayerManager
+import com.futo.music.logic.equalizer.EqualizerPlaybackContext
+import com.futo.music.logic.equalizer.PlaybackEqualizer
 import com.futo.music.models.playable.Track
 import com.futo.music.states.StateApp
 import com.futo.music.states.StateQueue
@@ -32,11 +34,16 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class PlaybackService: MediaLibraryService() {
+
+    private var equalizerContextJob: Job? = null
 
     private var _mediaSession: MediaLibrarySession? = null;
 
@@ -158,8 +165,13 @@ class PlaybackService: MediaLibraryService() {
             .build();
 
         player.addListener(object: Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                PlaybackEqualizer.controller.attach(audioSessionId)
+            }
+
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 super.onMediaItemTransition(mediaItem, reason);
+                if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) updateEqualizerContext(mediaItem)
                 if(mediaItem?.localConfiguration?.uri != null) {
                     var items = getLastMediaItems();
                     if(items.size == 0)
@@ -184,6 +196,8 @@ class PlaybackService: MediaLibraryService() {
                 }
             }
         });
+
+        PlaybackEqualizer.controller.attach(player.audioSessionId)
 
         //Workaround for sanitization for now.
         _lastPlayer = player;
@@ -217,6 +231,9 @@ class PlaybackService: MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        equalizerContextJob?.cancel()
+        PlaybackEqualizer.controller.release()
+        PlaybackEqualizer.profiles.setContext(emptyList())
         _mediaSession?.run {
             player.release();
             release()
@@ -226,6 +243,27 @@ class PlaybackService: MediaLibraryService() {
     }
 
 
+
+    private fun updateEqualizerContext(item: MediaItem?) {
+        equalizerContextJob?.cancel()
+        PlaybackEqualizer.profiles.beginContextChange()
+        val queue = StateQueue.instance
+        val belongsToQueue = item != null && queue.getLastMediaItems()?.any {
+            it.mediaId == item.mediaId && it.localConfiguration?.uri == item.localConfiguration?.uri
+        } == true
+        val playingSource = if (belongsToQueue) queue.getQueuePlayable() else null
+        equalizerContextJob = serviceMainScope.launch {
+            val targets = try {
+                withContext(Dispatchers.IO) { EqualizerPlaybackContext.resolve(item, playingSource) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Logger.w("PlaybackEqualizer", "Could not resolve track EQ profiles", ex)
+                emptyList()
+            }
+            PlaybackEqualizer.profiles.setContext(targets)
+        }
+    }
 
     private fun setAudioFocus() {
         if (!(_player?.playWhenReady ?: false)) {

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="equalizer_title">Equalizer</string>
+    <string name="equalizer_enabled">Enable equalizer</string>
+    <string name="equalizer_presets">Choose preset</string>
+    <string name="equalizer_preset_description">Choose preset. Current: %1$s</string>
+    <string name="equalizer_flat">Flat</string>
+    <string name="equalizer_custom">Custom</string>
+    <string name="equalizer_reset">Reset to flat</string>
+    <string name="equalizer_active">Active</string>
+    <string name="equalizer_inactive">Inactive</string>
+    <string name="equalizer_close">Close equalizer</string>
+    <string name="equalizer_gain">GAIN / dB</string>
+    <string name="equalizer_frequency">FREQUENCY / Hz</string>
+    <string name="equalizer_advanced">Advanced bands</string>
+    <string name="equalizer_advanced_unavailable">Advanced EQ unavailable. Using basic bands.</string>
+    <string name="equalizer_waiting">Play a track to start shaping your sound.</string>
+    <string name="equalizer_no_control">Another audio effect has control. Your settings will resume when control returns.</string>
+    <string name="equalizer_unavailable">EQ unavailable for this session. Toggle off and on to retry.</string>
+    <string name="equalizer_off">Bypassed · Your curve is saved</string>
+    <string name="equalizer_gain_value">%1$+.1f dB</string>
+    <string name="equalizer_range_value">%1$+.0f to %2$+.0f</string>
+    <string name="equalizer_frequency_hz">%1$.0f Hz</string>
+    <string name="equalizer_frequency_khz">%1$.1f kHz</string>
+    <string name="equalizer_scope_global">Global</string>
+    <string name="equalizer_global_enable">Enable global EQ when no scoped profile matches</string>
+    <string name="equalizer_global_disable">Disable global EQ fallback</string>
+    <string name="equalizer_scope_song">Song</string>
+    <string name="equalizer_scope_playlist">Playlist</string>
+    <string name="equalizer_scope_album">Album</string>
+    <string name="equalizer_scope_artist">Artist</string>
+    <string name="equalizer_scope_save">Save EQ for %1$s: %2$s</string>
+    <string name="equalizer_scope_remove">Remove saved EQ for %1$s: %2$s</string>
+    <string name="equalizer_scope_unavailable">%1$s unavailable for this playback</string>
+</resources>

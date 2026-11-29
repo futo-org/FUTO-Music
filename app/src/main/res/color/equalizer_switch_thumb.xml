@@ -1,0 +1,4 @@
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true" android:color="@color/equalizer_accent" />
+    <item android:color="@color/gray_ac" />
+</selector>

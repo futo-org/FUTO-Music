@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/background_equalizer_panel"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <View
+            android:id="@+id/equalizer_handle"
+            android:layout_width="32dp"
+            android:layout_height="3dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="10dp"
+            android:background="@color/equalizer_outline" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="4dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:accessibilityHeading="true"
+                android:text="@string/equalizer_title"
+                android:textColor="@color/white"
+                android:fontFamily="sans-serif-medium"
+                android:textSize="24sp" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/equalizer_enabled"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:minWidth="48dp"
+                android:contentDescription="@string/equalizer_enabled"
+                app:thumbTint="@color/equalizer_switch_thumb"
+                app:trackTint="@color/equalizer_switch_track" />
+
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/equalizer_done"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="4dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:padding="12dp"
+                android:src="@drawable/ic_close"
+                android:contentDescription="@string/equalizer_close"
+                android:tooltipText="@string/equalizer_close"
+                app:tint="@color/equalizer_secondary" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/equalizer_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:textSize="12sp"
+            android:textColor="@color/equalizer_secondary"
+            android:accessibilityLiveRegion="polite" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <androidx.appcompat.widget.AppCompatToggleButton
+                android:id="@+id/equalizer_scope_song"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:minHeight="56dp"
+                android:background="@drawable/background_equalizer_scope"
+                android:paddingHorizontal="4dp"
+                android:paddingVertical="8dp"
+                android:gravity="center"
+                android:drawablePadding="5dp"
+                android:textOn="@string/equalizer_scope_song"
+                android:textOff="@string/equalizer_scope_song"
+                android:textAllCaps="false"
+                android:textSize="12sp"
+                android:textColor="@color/white" />
+            <androidx.appcompat.widget.AppCompatToggleButton
+                android:id="@+id/equalizer_scope_playlist"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:minHeight="56dp"
+                android:layout_marginStart="2dp"
+                android:background="@drawable/background_equalizer_scope"
+                android:paddingHorizontal="4dp"
+                android:paddingVertical="8dp"
+                android:gravity="center"
+                android:drawablePadding="5dp"
+                android:textOn="@string/equalizer_scope_playlist"
+                android:textOff="@string/equalizer_scope_playlist"
+                android:textAllCaps="false"
+                android:textSize="12sp"
+                android:textColor="@color/white" />
+            <androidx.appcompat.widget.AppCompatToggleButton
+                android:id="@+id/equalizer_scope_album"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:minHeight="56dp"
+                android:layout_marginStart="2dp"
+                android:background="@drawable/background_equalizer_scope"
+                android:paddingHorizontal="4dp"
+                android:paddingVertical="8dp"
+                android:gravity="center"
+                android:drawablePadding="5dp"
+                android:textOn="@string/equalizer_scope_album"
+                android:textOff="@string/equalizer_scope_album"
+                android:textAllCaps="false"
+                android:textSize="12sp"
+                android:textColor="@color/white" />
+            <androidx.appcompat.widget.AppCompatToggleButton
+                android:id="@+id/equalizer_scope_artist"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:minHeight="56dp"
+                android:layout_marginStart="2dp"
+                android:background="@drawable/background_equalizer_scope"
+                android:paddingHorizontal="4dp"
+                android:paddingVertical="8dp"
+                android:gravity="center"
+                android:drawablePadding="5dp"
+                android:textOn="@string/equalizer_scope_artist"
+                android:textOff="@string/equalizer_scope_artist"
+                android:textAllCaps="false"
+                android:textSize="12sp"
+                android:textColor="@color/white" />
+            <androidx.appcompat.widget.AppCompatToggleButton
+                android:id="@+id/equalizer_scope_global"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:minHeight="56dp"
+                android:layout_marginStart="2dp"
+                android:background="@drawable/background_equalizer_scope"
+                android:paddingHorizontal="4dp"
+                android:paddingVertical="8dp"
+                android:gravity="center"
+                android:drawablePadding="5dp"
+                android:textOn="@string/equalizer_scope_global"
+                android:textOff="@string/equalizer_scope_global"
+                android:textAllCaps="false"
+                android:textSize="12sp"
+                android:textColor="@color/white" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="12dp">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/equalizer_presets"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:background="@drawable/background_equalizer_chip"
+                android:paddingHorizontal="14dp"
+                android:gravity="center_vertical"
+                android:drawableEnd="@drawable/ic_equalizer_expand"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+                android:textColor="@color/white" />
+
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/equalizer_reset"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="2dp"
+                android:background="@drawable/background_equalizer_chip"
+                android:padding="12dp"
+                android:src="@drawable/ic_equalizer_reset"
+                android:contentDescription="@string/equalizer_reset"
+                android:tooltipText="@string/equalizer_reset"
+                app:tint="@color/equalizer_secondary" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/equalizer_graph"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/background_equalizer_graph"
+            android:orientation="vertical"
+            android:padding="10dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="4dp"
+                android:layout_marginBottom="6dp"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/equalizer_gain"
+                    android:textSize="11sp"
+                    android:textColor="@color/equalizer_secondary" />
+                <TextView
+                    android:id="@+id/equalizer_range"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="11sp"
+                    android:textColor="@color/equalizer_secondary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/equalizer_bands"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layoutDirection="ltr"
+                android:orientation="vertical" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:layout_marginBottom="4dp"
+                android:gravity="center"
+                android:text="@string/equalizer_frequency"
+                android:textColor="@color/equalizer_secondary"
+                android:textSize="11sp"
+                android:letterSpacing="0.12" />
+        </LinearLayout>
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/equalizer_advanced"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:layout_marginTop="6dp"
+            android:text="@string/equalizer_advanced"
+            android:textSize="13sp"
+            android:textColor="@color/white"
+            app:thumbTint="@color/equalizer_switch_thumb"
+            app:trackTint="@color/equalizer_switch_track" />
+
+
+    </LinearLayout>
+</ScrollView>

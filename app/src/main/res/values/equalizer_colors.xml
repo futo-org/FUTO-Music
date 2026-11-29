@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="equalizer_accent">@color/colorPrimarOld</color>
+    <color name="equalizer_surface">#111111</color>
+    <color name="equalizer_graph_surface">#1A1A1A</color>
+    <color name="equalizer_outline">#333333</color>
+    <color name="equalizer_inactive_bar">#333333</color>
+    <color name="equalizer_secondary">@color/gray_ac</color>
+    <color name="equalizer_ripple">#332D63ED</color>
+    <color name="equalizer_switch_active_track">#662D63ED</color>
+</resources>

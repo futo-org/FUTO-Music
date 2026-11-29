@@ -1,8 +1,6 @@
 # FUTO Music
 FUTO Music is a music player specializing in on-device music. Playing your music you own without relying solely on a streaming service.
 
-Little to no AI/Agentic generated code was used in the making of this codebase.
-
 ## Currently in Alpha
 We are actively working on this app, and lots may improve and change in short amounts of time. 
 

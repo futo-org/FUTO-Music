@@ -20,6 +20,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
@@ -32,11 +33,15 @@ import androidx.media3.ui.TimeBar
 import com.futo.music.IPlayableWithPlaySettings
 import com.futo.music.R
 import com.futo.music.UIDialogs
+import com.futo.music.ui.dialogs.EqualizerDialog
 import com.futo.music.dp
 import com.futo.music.extensions.setAlbumArt
 import com.futo.music.extractBitmap
 import com.futo.music.fragments.MainFragView
 import com.futo.music.gestures.OnSwipeTouchListener
+import com.futo.music.logic.equalizer.EqualizerState
+import com.futo.music.logic.equalizer.EqualizerStatus
+import com.futo.music.logic.equalizer.PlaybackEqualizer
 import com.futo.music.logic.PlayerManager
 import com.futo.music.models.playable.IPlayable
 import com.futo.music.models.playable.IPlayableTrack
@@ -245,7 +250,17 @@ class PlaybackFragment: MainFragment() {
                 fragment.closeSegment();
             }
 
-            _buttonOptions.isVisible = false;
+            _buttonOptions.isVisible = true;
+            _buttonOptions.minimumWidth = 48.dp(resources)
+            _buttonOptions.setImageResource(R.drawable.ic_equalizer)
+            _buttonOptions.contentDescription = context.getString(R.string.equalizer_title)
+            _buttonOptions.setOnClickListener {
+                EqualizerDialog.show(fragment.childFragmentManager)
+            }
+            PlaybackEqualizer.controller.onStateChanged.subscribe(this) { state ->
+                setEqualizerButtonState(state)
+            }
+            setEqualizerButtonState(PlaybackEqualizer.controller.state.value)
 
             _buttonShuffle.setOnClickListener {
 
@@ -811,7 +826,17 @@ class PlaybackFragment: MainFragment() {
         }
 
         fun cleanup(){
+            PlaybackEqualizer.controller.onStateChanged.remove(this)
             fragment._player?.unsubscribe(this);
         }
+
+        private fun setEqualizerButtonState(state: EqualizerState) {
+            val active = state.enabled && state.status == EqualizerStatus.READY
+            _buttonOptions.isSelected = active
+            _buttonOptions.setColorFilter(context.getColor(if (active) R.color.equalizer_accent else R.color.white))
+            ViewCompat.setStateDescription(_buttonOptions,
+                context.getString(if (active) R.string.equalizer_active else R.string.equalizer_inactive))
+        }
+
     }
 }

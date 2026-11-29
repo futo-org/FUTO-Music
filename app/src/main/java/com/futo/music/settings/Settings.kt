@@ -32,6 +32,7 @@ import com.futo.music.storage.file.FragmentedStorageFileJson
 import com.futo.music.storage.file.StringStorage
 import com.futo.music.toScoreRating
 import com.futo.music.ui.dialogs.ProgressDialog
+import com.futo.music.ui.dialogs.EqualizerDialog
 import com.futo.music.ui.views.containers.Setting
 import com.futo.music.ui.views.containers.SettingDropdownOptions
 import com.futo.music.ui.views.containers.SettingType
@@ -60,6 +61,12 @@ class Settings : FragmentedStorageFileJson() {
 
     @Serializable
     class GeneralSettings {
+
+        @Setting("Equalizer", "Adjust frequency bands and presets for music playback.", icon = "ic_equalizer", order = 8)
+        fun openEqualizer() {
+            val activity = StateApp.instance.activity() ?: return
+            EqualizerDialog.show(activity.supportFragmentManager)
+        }
 
         @Setting("Activation Status", "If this app is activated", order = 0, type = SettingType.INFO)
         public val activated: String get() =

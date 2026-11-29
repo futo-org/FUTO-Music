@@ -1,0 +1,14 @@
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/equalizer_ripple">
+    <item>
+        <selector>
+            <item android:state_checked="true">
+                <shape>
+                    <solid android:color="@color/equalizer_accent" />
+                    <corners android:radius="4dp" />
+                </shape>
+            </item>
+            <item android:drawable="@drawable/background_equalizer_chip" />
+        </selector>
+    </item>
+</ripple>
