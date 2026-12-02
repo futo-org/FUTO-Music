@@ -64,8 +64,9 @@ data class ImageVariable(
         } else if(!url.isNullOrEmpty()) {
             Glide.with(imageView)
                 .load(url)
-                .placeholder(fallbackResId)
-                .fallback(fallbackResId)
+                .placeholder(fallbackResId.coerceAtLeast(0))
+                .fallback(fallbackResId.coerceAtLeast(0))
+                .error(fallbackResId.coerceAtLeast(0))
                 .into(imageView);
         } else if (fallbackResId != -1) {
             Glide.with(imageView)

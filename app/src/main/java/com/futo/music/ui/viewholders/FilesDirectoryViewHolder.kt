@@ -8,6 +8,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
+import com.bumptech.glide.Glide
 import com.futo.music.R
 import com.futo.music.constructs.Event2
 import com.futo.music.files.DocumentDirectoryItem
@@ -65,10 +66,12 @@ class FilesDirectoryViewHolder(val viewGroup: ViewGroup) : IFilesView {
         }
 
         val img = StateFiles.instance.getDirectoryImage(value.path);
-        if(img != null)
-            _imageThumbnail.setImageURI(Uri.parse(img));
-        else
-            _imageThumbnail.setImageResource(R.drawable.ic_files);
+        Glide.with(_imageThumbnail)
+            .load(img)
+            .placeholder(R.drawable.ic_files)
+            .fallback(R.drawable.ic_files)
+            .error(R.drawable.ic_files)
+            .into(_imageThumbnail);
 
         item = value;
     }

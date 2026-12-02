@@ -1,53 +1,39 @@
 package com.futo.music.fragments.main
 
-import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.InputMethodManager
-import androidx.collection.emptyLongSet
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.futo.music.R
-import com.futo.music.UIDialogs
 import com.futo.music.fragments.MainFragView
 import com.futo.music.isInFiles
-import com.futo.music.logging.Logger
-import com.futo.music.models.playable.IPlayable
 import com.futo.music.openPlayable
 import com.futo.music.settings.Settings
-import com.futo.music.states.ArtistOrdering
 import com.futo.music.states.StateApp
 import com.futo.music.states.StateDatabase
-import com.futo.music.states.StateFiles
-import com.futo.music.states.StateLibrary
-import com.futo.music.storage.db.DBAlbum
-import com.futo.music.storage.db.DBAlbumUpdateRating
-import com.futo.music.storage.db.DBArtist
-import com.futo.music.storage.db.DBArtistUpdateRating
-import com.futo.music.storage.db.DBTrack
 import com.futo.music.ui.views.NoResultsView
 import com.futo.music.ui.views.containers.ContentGrid
 import com.futo.music.ui.views.general.SearchBarView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class SearchFragment: MainFragment() {
+    private var _view: FragView? = null;
+    private var _lastSearch: String = "";
+
     override val isMainView : Boolean = true;
     override val isTab: Boolean = true;
     override val hasBottomBar: Boolean get() = true;
 
     override val fragmentTitle: String = "Search";
 
-    private var _view: FragView? = null;
-
-    private var _lastSearch: String? = null;
-
     override fun onShownWithView(parameter: Any?, isBack: Boolean) {
         super.onShownWithView(parameter, isBack);
-        _view?.onShown(parameter);
+        _view?.onShown(parameter, isBack);
     }
 
     override fun onHide() {
@@ -61,18 +47,18 @@ class SearchFragment: MainFragment() {
         return view;
     }
     override fun onDestroyMainView() {
+        _view?.cancelSearch();
         super.onDestroyMainView();
         _view = null;
     }
 
 
     class FragView(frag: SearchFragment, inflater: LayoutInflater): MainFragView<SearchFragment>(frag, inflater, R.layout.fragment_search) {
+        private var _searchJob: Job? = null;
 
         val search: SearchBarView;
         val gridSearch: ContentGrid;
         val emptyView: NoResultsView;
-
-        private var _isHidden = false;
 
         init {
             search = findViewById(R.id.view_search);
@@ -85,7 +71,6 @@ class SearchFragment: MainFragment() {
             }
 
             gridSearch.onClick.subscribe {
-                //fragment.navigate<PlaybackFragment>(it);
                 it.openPlayable(fragment);
                 search.closeKeyboard(StateApp.instance.activity())
             }
@@ -95,17 +80,18 @@ class SearchFragment: MainFragment() {
             }
 
             search.onChange.subscribe {
-                updateContent(it);
                 fragment._lastSearch = it;
+                updateContent(it);
             }
             search.onEnter.subscribe {
-                search.closeKeyboard(fragment?.activity);
+                search.closeKeyboard(fragment.activity);
             }
 
-            updateContent("");
+            search.setText(fragment._lastSearch);
         }
 
         fun updateContent(str: String) {
+            cancelSearch();
             if(str.isEmpty() || (str.length == 1 && (str[0] in 'A'..'Z' || str[0] in 'a'..'z'))) {
                 emptyView.isVisible = true;
                 gridSearch.setData(listOf())
@@ -115,7 +101,7 @@ class SearchFragment: MainFragment() {
             else {
                 emptyView.isVisible = false;
                 gridSearch.isVisible = true;
-                fragment.lifecycleScope.launch(Dispatchers.IO) {
+                _searchJob = fragment.lifecycleScope.launch(Dispatchers.IO) {
                     var search = StateDatabase.instance.search(str);
                     if(Settings.instance.media.filterByFiles)
                         search = search.filter { it.isInFiles() };
@@ -130,36 +116,28 @@ class SearchFragment: MainFragment() {
                         else {
                             gridSearch.setData(search);
                             gridSearch.visibility = VISIBLE;
+                            emptyView.isVisible = false;
                         }
                     }
                 }
             }
-
-            //val artists = StateLibrary.instance.getArtists(fragment.requireContext(), ArtistOrdering.TrackCount).map { it.toArtist() } as List<IPlayable>;
-            //val albums = StateLibrary.instance.getAlbums(fragment.requireContext()).map { it.toAlbum() } as List<IPlayable>;
-
         }
 
-        fun onShown(parameter: Any? = null) {
-            if(parameter == "FORCE_CLEAR") {
-                search.setText("");
-                search.preventRestore = true;
-                Logger.i("Search", "Show Restore")
-                updateContent("");
+        fun onShown(parameter: Any? = null, isBack: Boolean = false) {
+            val query = when {
+                isBack -> fragment._lastSearch;
+                parameter == "FORCE_CLEAR" -> "";
+                parameter is String && parameter.isNotEmpty() -> parameter;
+                else -> fragment._lastSearch;
+            };
+            search.setText(query);
+            if (!isBack)
+                search.focus(fragment.activity);
+        }
 
-                search.post {
-                    search.preventRestore = true;
-                    Logger.i("Search", "Show Restore End")
-                }
-            }
-            else {
-                if (parameter != null && parameter is String && !parameter.isEmpty())
-                    search.setText(parameter);
-                else if(fragment._lastSearch?.isNotEmpty() ?: false)
-                    search.setText(fragment._lastSearch ?: "");
-            }
-            search.focus((fragment?.activity?.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager?));
-
+        fun cancelSearch() {
+            _searchJob?.cancel();
+            _searchJob = null;
         }
 
         fun onHide() {
