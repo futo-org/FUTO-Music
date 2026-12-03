@@ -21,7 +21,7 @@ fun String.toDisplayPath(fallbackName: String): String {
                         if (parts.size != 2)
                             fallbackName;
                         else {
-                            val storage = if (parts[0] == "primary") "Internal storage" else "Storage (${parts[0]})";
+                            val storage = if (parts[0] == "primary") ".." else "Storage (${parts[0]})";
                             listOf(storage, parts[1]).filter { it.isNotEmpty() }.joinToString("/");
                         }
                     }
@@ -47,7 +47,7 @@ fun String.toDisplayPath(fallbackName: String): String {
 private fun readableLocalPath(path: String): String {
     for (root in listOf("/storage/emulated/0", "/sdcard")) {
         if (path == root || path.startsWith("$root/"))
-            return "Internal storage" + path.removePrefix(root);
+            return ".." + path.removePrefix(root);
     }
     return path;
 }

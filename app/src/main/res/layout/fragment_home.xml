@@ -29,6 +29,7 @@
         app:tabTextAppearance="@style/HomeTabText"
         app:tabTextColor="@color/gray_ac"
         app:tabSelectedTextColor="@color/white"
+        app:tabIconTint="@color/home_tab_content"
         app:tabIndicator="@drawable/home_tab_indicator"
         app:tabIndicatorColor="#22FFFFFF"
         app:tabIndicatorGravity="stretch"
