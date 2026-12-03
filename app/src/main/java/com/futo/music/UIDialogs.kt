@@ -17,8 +17,10 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -635,124 +637,106 @@ class UIDialogs {
             }
         }
         fun showCreatePlaylistDialog(context: Context, scope: CoroutineScope, onResult: (Long?)->Unit) {
-
-            /*
-            val dialog = UIDialogs.showDialog(context, R.drawable.ic_playlist, false, "New Playlist", "Enter a name for your new playlist", null, "", "Playlist name...", 0,
-                UIDialogs.Action("Cancel", {
+            showPlaylistNameDialog(context, scope, null) { name ->
+                if (name == null)
                     onResult(null);
-                }, UIDialogs.ActionStyle.NONE, true),
-                UIDialogs.Action.withInput("Create", { result ->
-
-                    if(result?.text.isNullOrBlank()) {
-                        UIDialogs.appToast("No name provided for playlist");
-                        return@withInput;
-                    }
+                else
                     scope.launch(Dispatchers.IO) {
-                        val id = StateDatabase.instance.createPlaylist(result.text);
-
-                        withContext(Dispatchers.Main) {
-                            onResult(id);
-                        }
-                    }
-                }, UIDialogs.ActionStyle.PRIMARY, true));
-            */
-            var sheet: BottomSheetDialog? = null;
-            var textInputForm: TextInputForm? = null;
-            textInputForm = TextInputForm(context, true).apply {
-                this.setData(
-                    "New Playlist",
-                    "Enter a name for your new playlist",
-                    "Playlist name..",
-                    "Create",
-                    {
-                        hideKeyboard(context, textInputForm!!.input);
-                        sheet?.hide();
-                        if (it.isNullOrBlank()) {
-                            UIDialogs.appToast("No name provided for playlist");
-                            onResult(null);
-                            return@setData;
-                        }
-                        scope.launch(Dispatchers.IO) {
-                            val existing = StateDatabase.instance.getPlaylistByName(it);
-
-                            if(existing != null) {
-                                withContext(Dispatchers.Main) {
-                                    showConfirmDialog(
-                                        context,
-                                        R.drawable.ic_playlist,
-                                        "Playlist [${it}] already exists",
-                                        "Are you sure you want to create a playlist with the same name?",
-                                        {
-                                            scope.launch(Dispatchers.IO) {
-                                                val id = StateDatabase.instance.createPlaylist(it);
-                                                withContext(Dispatchers.Main) {
-                                                    onResult(id);
-                                                }
-                                            }
-                                        },
-                                        {
-                                            onResult(null);
-                                        })
-                                }
-                            }
-                            else {
-                                val id = StateDatabase.instance.createPlaylist(it);
-                                withContext(Dispatchers.Main) {
-                                    onResult(id);
-                                }
-                            }
-                        }
-                    },
-                    {
-                        hideKeyboard(context, textInputForm!!.input);
-                        sheet?.hide();
-                        onResult(null);
-                    })
-            };
-            sheet = showSheet(context, textInputForm, {
-                hideKeyboard(context, textInputForm!!.input);
-                onResult(null)
-            }, true)
+                        val id = StateDatabase.instance.createPlaylist(name);
+                        withContext(Dispatchers.Main) { onResult(id); }
+                    };
+            }
         }
+
         fun showRenamePlaylistDialog(context: Context, scope: CoroutineScope, playlistId: Long, onResult: (String?)->Unit) {
             scope.launch(Dispatchers.IO) {
-                val playlist = StateDatabase.instance.getPlaylist(playlistId) ?: return@launch;
-
+                val playlist = StateDatabase.instance.getPlaylist(playlistId);
                 withContext(Dispatchers.Main) {
-                    var sheet: BottomSheetDialog? = null;
-                    var textInputForm: TextInputForm? = null;
-                    textInputForm = TextInputForm(context, true, playlist.name).apply {
-                        this.setData(
-                            "New Playlist",
-                            "Enter a name for your new playlist",
-                            "Playlist name..",
-                            "Update",
-                            {
-                                hideKeyboard(context, textInputForm!!.input);
-                                sheet?.hide();
-                                if (it.isNullOrBlank()) {
-                                    UIDialogs.appToast("No name provided for playlist");
-                                    onResult(null);
-                                    return@setData;
-                                }
-                                scope.launch(Dispatchers.IO) {
-                                    StateDatabase.instance.updatePlaylistName(playlist.id, it);
-                                    withContext(Dispatchers.Main) {
-                                        onResult(it);
-                                    }
-                                }
-                            },
-                            {
-                                hideKeyboard(context, textInputForm!!.input);
-                                sheet?.hide();
-                                onResult(null);
-                            })
-                    };
-                    sheet = showSheet(context, textInputForm, {
-                        hideKeyboard(context, textInputForm!!.input);
-                        onResult(null)
-                    }, true)
+                    if (playlist == null) {
+                        onResult(null);
+                        return@withContext;
+                    }
+                    showPlaylistNameDialog(context, scope, playlist) { name ->
+                        if (name == null)
+                            onResult(null);
+                        else
+                            scope.launch(Dispatchers.IO) {
+                                StateDatabase.instance.updatePlaylistName(playlist.id, name);
+                                withContext(Dispatchers.Main) { onResult(name); }
+                            };
+                    }
                 }
+            }
+        }
+
+        private fun showPlaylistNameDialog(context: Context, scope: CoroutineScope, playlist: DBPlaylist?, onResult: (String?)->Unit) {
+            val isRename = playlist != null;
+            lateinit var dialog: AlertDialog;
+            var submitted = false;
+            fun closeInput() {
+                hideKeyboard(context, dialog.findViewById(R.id.dialog_text_input));
+            }
+            dialog = showDialog(context, 0, false,
+                if (isRename) "Rename Playlist" else "New Playlist",
+                if (isRename) "Enter a new name for your playlist" else "Enter a name for your new playlist",
+                null, playlist?.name ?: "", "Playlist name...", 0,
+                Action("Cancel", {
+                    closeInput();
+                    onResult(null);
+                }),
+                Action.withInput(if (isRename) "Rename" else "Create", { result ->
+                    if (submitted)
+                        return@withInput;
+                    val name = result?.text;
+                    if (name.isNullOrBlank()) {
+                        onResult(null);
+                        return@withInput;
+                    }
+                    submitted = true;
+                    closeInput();
+                    scope.launch(Dispatchers.IO) {
+                        val exists = StateDatabase.instance.db.playlistDao().nameExists(name, playlist?.id);
+                        withContext(Dispatchers.Main) {
+                            if (exists) {
+                                val confirmation = showConfirmDialog(context, 0,
+                                    "Playlist [$name] already exists",
+                                    if (isRename) "Are you sure you want to rename this playlist to the same name?"
+                                    else "Are you sure you want to create a playlist with the same name?",
+                                    { onResult(name); }, { onResult(null); });
+                                confirmation.findViewById<ImageView>(R.id.dialog_icon).isVisible = false;
+                            }
+                            else
+                                onResult(name);
+                        }
+                    }
+                }, ActionStyle.PRIMARY));
+
+            dialog.findViewById<ImageView>(R.id.dialog_icon).isVisible = false;
+            val input = dialog.findViewById<EditText>(R.id.dialog_text_input);
+            val submit = dialog.findViewById<LinearLayout>(R.id.dialog_buttons).getChildAt(1);
+            fun updateSubmit() {
+                submit.isEnabled = !input.text.isNullOrBlank();
+                submit.alpha = if (submit.isEnabled) 1f else 0.5f;
+            }
+            input.setSingleLine(true);
+            input.imeOptions = EditorInfo.IME_ACTION_DONE;
+            input.addTextChangedListener { updateSubmit(); };
+            input.setOnEditorActionListener { _, action, _ ->
+                if (action == EditorInfo.IME_ACTION_DONE) {
+                    if (submit.isEnabled)
+                        submit.performClick();
+                    true;
+                }
+                else false;
+            };
+            updateSubmit();
+            dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            input.requestFocus();
+            input.setSelection(input.text.length);
+            input.post {
+                if (dialog.isShowing)
+                    (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                        ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
             }
         }
 

@@ -10,11 +10,13 @@ import android.os.Bundle
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.SeekBar
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.futo.music.R
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class CollectionFastScroller(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
@@ -31,6 +33,11 @@ class CollectionFastScroller(context: Context, attrs: AttributeSet? = null) : Vi
     private var recycler: RecyclerView? = null
     private var labelAt: (Int) -> String = { "" }
     private var dragging = false
+    private var trackingTouch = false
+    private var touchStartX = 0f
+    private var touchStartY = 0f
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val touchWidth = 36 * density
     private var progress = 0f
     private var label = ""
     private var trackTop = 0f
@@ -125,16 +132,35 @@ class CollectionFastScroller(context: Context, attrs: AttributeSet? = null) : Vi
         if (!isEnabled) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val atEdge = if (layoutDirection == LAYOUT_DIRECTION_RTL) event.x <= 24 * density else event.x >= width - 24 * density
+                val atEdge = if (layoutDirection == LAYOUT_DIRECTION_RTL) event.x <= touchWidth else event.x >= width - touchWidth
                 if (!atEdge || event.y < trackTop || event.y > trackBottom) return false
-                recycler?.stopScroll()
-                dragging = true
-                grabOffset = if (kotlin.math.abs(event.y - thumbCenter()) <= 24 * density) event.y - thumbCenter() else 0f
-                parent.requestDisallowInterceptTouchEvent(true)
+                trackingTouch = true
+                touchStartX = event.x
+                touchStartY = event.y
+                grabOffset = if (abs(event.y - thumbCenter()) <= 24 * density) event.y - thumbCenter() else 0f
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!trackingTouch) return true
+                if (!dragging) {
+                    val dx = abs(event.x - touchStartX)
+                    val dy = abs(event.y - touchStartY)
+                    if (dx > touchSlop && dx >= dy) {
+                        endDrag()
+                        return true
+                    }
+                    if (dy <= touchSlop || dy <= dx * 1.5f) return true
+                    recycler?.stopScroll()
+                    dragging = true
+                    parent.requestDisallowInterceptTouchEvent(true)
+                }
                 dragTo(event.y)
             }
-            MotionEvent.ACTION_MOVE -> dragTo(event.y)
-            MotionEvent.ACTION_UP -> { endDrag(); performClick() }
+            MotionEvent.ACTION_UP -> {
+                val wasDragging = dragging
+                endDrag()
+                if (wasDragging) performClick()
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> endDrag()
             MotionEvent.ACTION_CANCEL -> endDrag()
         }
         return true
@@ -149,7 +175,7 @@ class CollectionFastScroller(context: Context, attrs: AttributeSet? = null) : Vi
         super.onInitializeAccessibilityNodeInfo(info)
         info.className = SeekBar::class.java.name
         if (!isEnabled) return
-        val edgeWidth = (24 * density).roundToInt()
+        val edgeWidth = touchWidth.roundToInt()
         val edgeLeft = if (layoutDirection == LAYOUT_DIRECTION_RTL) 0 else width - edgeWidth
         getLocationOnScreen(ownLocation)
         info.setBoundsInScreen(Rect(ownLocation[0] + edgeLeft, ownLocation[1] + trackTop.roundToInt(),
@@ -202,6 +228,7 @@ class CollectionFastScroller(context: Context, attrs: AttributeSet? = null) : Vi
     }
 
     private fun endDrag() {
+        trackingTouch = false
         if (dragging) {
             dragging = false
             parent?.requestDisallowInterceptTouchEvent(false)

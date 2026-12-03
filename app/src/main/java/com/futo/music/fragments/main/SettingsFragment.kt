@@ -53,6 +53,7 @@ class SettingsFragment: MainFragment() {
     override fun onHide() {
         super.onHide();
         _view?.onHide();
+        tabIndex = 0;
     }
 
     override fun onCreateMainView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -133,11 +134,12 @@ class SettingsFragment: MainFragment() {
                 override fun onTabUnselected(p0: TabLayout.Tab?) {}
                 override fun onTabReselected(p0: TabLayout.Tab?) {}
             })
-            tabs.getTabAt(tabIndex)?.select();
+            viewPager.setCurrentItem(tabIndex, false);
         }
 
 
         fun onShown(paramter: Any? = null) {
+            viewPager.setCurrentItem(tabIndex, false);
             StateApp.instance.activity()?.setBackgroundTop(resources.getDrawable(R.drawable.background_glow), 2.5f, 0.5f, {
                 it.transform(Rotate(180))
             });

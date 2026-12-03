@@ -22,10 +22,10 @@ import com.futo.music.storage.db.DBTrack
 import com.futo.music.toHumanTime
 import com.futo.music.toHumanTimeIndicator
 import com.futo.music.ui.adapters.AnyAdapter
+import com.futo.music.ui.views.images.PlayableThumbnailLoader
 import com.futo.music.ui.buttons.RatingsButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class PlayableRatingViewHolder(val viewGroup: ViewGroup) : AnyAdapter.AnyViewHolder<IPlayable>(
     LayoutInflater.from(viewGroup.context).inflate(
@@ -34,6 +34,7 @@ class PlayableRatingViewHolder(val viewGroup: ViewGroup) : AnyAdapter.AnyViewHol
     )) {
 
     private val _imageThumbnail: ImageView;
+    private val thumbnailLoader: PlayableThumbnailLoader;
     private val _textName: TextView;
     private val _textMetadata: TextView;
     //private val _textCount: TextView;
@@ -48,6 +49,7 @@ class PlayableRatingViewHolder(val viewGroup: ViewGroup) : AnyAdapter.AnyViewHol
 
     init {
         _imageThumbnail = _view.findViewById(R.id.image_thumbnail);
+        thumbnailLoader = PlayableThumbnailLoader(_imageThumbnail);
         _textName = _view.findViewById(R.id.text_name);
         _textMetadata = _view.findViewById(R.id.text_metadata);
         //_textCount = _view.findViewById(R.id.text_count);
@@ -121,18 +123,9 @@ class PlayableRatingViewHolder(val viewGroup: ViewGroup) : AnyAdapter.AnyViewHol
 
         _playable = value;
 
-        StateApp.instance.scopeOrNull?.launch(Dispatchers.IO) {
-            value.getImage().let {
-                withContext(Dispatchers.Main) {
-                    if(_playable != value) return@withContext
-                    if (it?.isEmpty == false)
-                        it.setImageView(_imageThumbnail, R.drawable.unknown_music);
-                    else
-                        _imageThumbnail.setImageResource(R.drawable.unknown_music);
-                }
-            }
-        }
+        thumbnailLoader.load(value, R.drawable.unknown_music);
     }
+
     fun setDone(isDone: Boolean, byRating: Boolean = false, rating: Int = -999) {
         _markedRated = isDone;
         _buttonDone.setImageResource(if(_markedRated) R.drawable.ic_check_active else R.drawable.ic_check);

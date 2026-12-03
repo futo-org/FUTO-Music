@@ -96,12 +96,13 @@ class DBTrack(
     override fun getImage(): ImageVariable? {
         try {
             if (!Settings.instance.media.loadTrackArt) return null;
-            val mediaDataRetriever = MediaMetadataRetriever();
             val context = StateApp.instance.activity() ?: return null;
-            mediaDataRetriever.setDataSource(context, Uri.parse(contentUrl));
-            return mediaDataRetriever?.embeddedPicture?.let {
-                return@let ImageVariable.fromBitmap(BitmapFactory.decodeByteArray(it, 0, it.size));
-            }
+            return MediaMetadataRetriever().use { retriever ->
+                retriever.setDataSource(context, Uri.parse(contentUrl));
+                retriever.embeddedPicture?.let {
+                    BitmapFactory.decodeByteArray(it, 0, it.size)?.let(ImageVariable::fromBitmap);
+                }
+            };
         }
         catch(ex: Throwable) {
             Logger.e("DBTrack", "Could not get track art for [${name}]: ${ex.message}", ex);

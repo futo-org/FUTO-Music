@@ -136,6 +136,9 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var _backgroundTop: ImageView;
     private lateinit var _backgroundBottom: ImageView;
+    private var _backgroundsDisposed = false;
+    private val canUpdateBackgrounds: Boolean
+        get() = !_backgroundsDisposed && !isFinishing && !isDestroyed;
 
     //Topbar
     private val _fragTopGeneral = GeneralTopBarFragment();
@@ -442,6 +445,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        _backgroundsDisposed = true;
+        if (this::_backgroundTop.isInitialized)
+            cancelBackgroundAnimation(_backgroundTop);
+        if (this::_backgroundBottom.isInitialized)
+            cancelBackgroundAnimation(_backgroundBottom);
+        _lastTopAnimation = null;
+        _lastBottomAnimation = null;
         super.onDestroy();
 
         StateLibrary.instance.onSyncCompleted.remove(this);
@@ -686,7 +696,8 @@ class MainActivity : AppCompatActivity() {
             = setBackgroundTop(color.toGradientDrawable(Color.BLACK,
         GradientDrawable.Orientation.TOP_BOTTOM), heightScale, opacity)
     fun setBackgroundTop(drawable: Drawable, heightScale: Float = 1f, opacity: Float = 1f, glideBuilder: ((RequestBuilder<Drawable>)->RequestBuilder<Drawable>)? = null) {
-        _lastTopAnimation?.cancel();
+        if (!canUpdateBackgrounds) return;
+        cancelBackgroundAnimation(_backgroundTop);
 
 
         if(drawable is BitmapDrawable && _backgroundTop.scaleY != heightScale) {
@@ -732,11 +743,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
     fun setBackgroundTopColor(color: Int, heightScale: Float = 1f) {
+        if (!canUpdateBackgrounds) return;
         if(heightScale == 0f && color == Color.BLACK) {
             hideBackgroundTop();
         }
         else {
-            _lastTopAnimation?.cancel();
+            cancelBackgroundAnimation(_backgroundTop);
             Glide.with(_backgroundTop)
                 .load(color.toDrawable())
                 .transition(DrawableTransitionOptions.withCrossFade())
@@ -754,7 +766,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
     fun hideBackgroundTop() {
-        _lastTopAnimation?.cancel();
+        if (!canUpdateBackgrounds) return;
+        cancelBackgroundAnimation(_backgroundTop);
         if(_backgroundTop.scaleY != 0f) {
             if(_backgroundTop.scaleY <= 0.5f) {
                 _backgroundTop.animate()
@@ -799,7 +812,8 @@ class MainActivity : AppCompatActivity() {
         = setBackgroundBottom(android.graphics.Color.TRANSPARENT.toGradientDrawable(color,
         GradientDrawable.Orientation.TOP_BOTTOM), heightScale, opacity)
     fun setBackgroundBottom(drawable: Drawable, heightScale: Float = 1f, opacity: Float = 1f) {
-        _lastBottomAnimation?.cancel();
+        if (!canUpdateBackgrounds) return;
+        cancelBackgroundAnimation(_backgroundBottom);
         Glide.with(_backgroundBottom)
             .load(drawable)
             .transition(DrawableTransitionOptions.withCrossFade())
@@ -816,11 +830,12 @@ class MainActivity : AppCompatActivity() {
             }
     }
     fun setBackgroundBottomColor(color: Int, heightScale: Float = 1f) {
+        if (!canUpdateBackgrounds) return;
         if(heightScale == 0f && color == Color.BLACK) {
             hideBackgroundBottom();
         }
         else {
-            _lastBottomAnimation?.cancel();
+            cancelBackgroundAnimation(_backgroundBottom);
             Glide.with(_backgroundBottom)
                 .load(color.toDrawable())
                 .transition(DrawableTransitionOptions.withCrossFade())
@@ -836,7 +851,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
     fun hideBackgroundBottom() {
-        _lastBottomAnimation?.cancel();
+        if (!canUpdateBackgrounds) return;
+        cancelBackgroundAnimation(_backgroundBottom);
         if(_backgroundBottom.scaleY != 0f)
             _lastBottomAnimation = _backgroundBottom.animate()
                 .scaleY(0f)
@@ -856,6 +872,11 @@ class MainActivity : AppCompatActivity() {
                     it.start();
                     return@let it;
                 }
+    }
+
+    private fun cancelBackgroundAnimation(view: ImageView) {
+        // Cancellation also invokes onAnimationEnd; detach it before it can start an obsolete load.
+        view.animate().setListener(null).cancel();
     }
 
 

@@ -6,6 +6,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
+import com.futo.music.files.toDisplayPath
 import com.futo.music.R
 import com.futo.music.constructs.Event2
 import com.futo.music.files.DocumentFileItem
@@ -59,7 +60,7 @@ class FilesFileViewHolder(val viewGroup: ViewGroup) : IFilesView {
             return;
 
         _textName.text = value.name;
-        _textMetadata.text = value.path;
+        _textMetadata.text = value.path.toDisplayPath(value.name);
         if(value.path.endsWith(".m3u"))
             _imageThumbnail.setImageResource(R.drawable.ic_link);
         else

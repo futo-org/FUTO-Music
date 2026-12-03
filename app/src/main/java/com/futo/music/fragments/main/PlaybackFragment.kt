@@ -30,15 +30,16 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.TimeBar
+import com.bumptech.glide.Glide
 import com.futo.music.IPlayableWithPlaySettings
 import com.futo.music.R
 import com.futo.music.UIDialogs
 import com.futo.music.ui.dialogs.EqualizerDialog
 import com.futo.music.dp
-import com.futo.music.extensions.setAlbumArt
 import com.futo.music.extractBitmap
 import com.futo.music.fragments.MainFragView
 import com.futo.music.gestures.OnSwipeTouchListener
+import com.futo.music.logging.Logger
 import com.futo.music.logic.equalizer.EqualizerState
 import com.futo.music.logic.equalizer.EqualizerStatus
 import com.futo.music.logic.equalizer.PlaybackEqualizer
@@ -47,7 +48,6 @@ import com.futo.music.models.playable.IPlayable
 import com.futo.music.models.playable.IPlayableTrack
 import com.futo.music.models.playable.QueueType
 import com.futo.music.models.playable.Track
-import com.futo.music.services.PlaybackService
 import com.futo.music.states.DBPlayableType
 import com.futo.music.states.StateApp
 import com.futo.music.states.StateDatabase
@@ -62,7 +62,9 @@ import com.futo.music.ui.views.playback.PlayingInfoOverlay
 import com.futo.music.ui.views.playback.QueueOverlay
 import com.google.android.material.imageview.ShapeableImageView
 import jp.wasabeef.glide.transformations.BlurTransformation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -176,24 +178,36 @@ class PlaybackFragment: MainFragment() {
         private var _isPlaying: Boolean = false;
 
         private var _trackCurrent: DBTrack? = null;
+        private var _mediaItemCurrent: MediaItem? = null;
+        private var _mediaMetadataCurrent: MediaMetadata? = null;
+        private var _mediaUpdateJob: Job? = null;
+        private var _mediaUpdateVersion = 0L;
+        private var _isHidden = false;
 
         private val _listener = object: PlayerManager.Listener {
             override fun onPlayingChanged(isPlaying: Boolean) {
                 this@FragView.onPlayingChanged(isPlaying);
             }
 
+            @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
             override fun onMediaMetadataChanged(player: Player, mediaMetadata: MediaMetadata?) {
-                //this@FragView.onMediaMetadataChanged(player, mediaMetadata);
+                val item = _mediaItemCurrent ?: return;
+                if (_isHidden || mediaMetadata == null)
+                    return;
+                val currentItem = StateQueue.instance.restoreMediaItem(player.currentMediaItem);
+                if (currentItem?.mediaId != item.mediaId)
+                    return;
+                val metadata = item.mediaMetadata.buildUpon().populate(mediaMetadata).apply {
+                    if (mediaMetadata.artworkData != null && mediaMetadata.artworkUri == null)
+                        setArtworkUri(null);
+                }.build();
+                if (metadata != _mediaMetadataCurrent)
+                    updateCurrentMedia(player, item, metadata);
             }
 
             override fun onMediaItemChanged(player: Player, mediaItem: MediaItem?, reason: Int) {
-                val id = mediaItem?.mediaId?.toLongOrNull();
-                if(id != null) {
-                    setCurrentTrack(id);
-                }
-                if(mediaItem != null && mediaItem.mediaMetadata.title != null) {
-                    this@FragView.onMediaMetadataChanged(player, mediaItem.mediaMetadata, );
-                }
+                if (!_isHidden)
+                    updateCurrentMedia(player, mediaItem, mediaItem?.mediaMetadata);
             }
 
             override fun onMediaClose() {
@@ -539,59 +553,100 @@ class PlaybackFragment: MainFragment() {
         }
 
 
-        fun setCurrentTrack(id: Long) {
-            fragment.lifecycleScope.launch(Dispatchers.IO) {
-                val track = StateDatabase.instance.getTrack(id);
-                _trackCurrent = track;
+        private fun updateCurrentMedia(player: Player, mediaItem: MediaItem?, metadata: MediaMetadata?) {
+            cancelMediaUpdate();
+            val version = _mediaUpdateVersion;
+            _mediaItemCurrent = mediaItem;
+            _mediaMetadataCurrent = metadata;
+            _trackCurrent = null;
 
-                withContext(Dispatchers.Main) {
-                    //_buttonInfo.setRating(track?.score ?: 0);
-                    _buttonsRating.setRatingsFor(track) { newRating, ghost, type ->
-                        //_buttonInfo.setRating(newRating);
-                        setRatingFrom(type);
-                    }
+            _imageArt.setImageResource(R.drawable.unknown_music);
+            StateApp.instance.activity()?.takeIf { it.fragCurrent == fragment }?.hideBackgroundTop();
+            _textTitle.text = metadata?.title ?: "";
+            _textArtist.text = if (mediaItem == null) "" else metadata?.artist?.takeIf { it.isNotEmpty() } ?: "Unknown Artist";
+            _textAlbum.text = metadata?.albumTitle ?: "";
+            _imageArtist.isVisible = _textArtist.text.isNotEmpty();
+            _imageAlbum.isVisible = _textAlbum.text.isNotEmpty();
+            _buttonsRating.setRatingsFor(null);
+            setRatingFrom(null);
+            _starArtist?.isVisible = false;
+            _starAlbum?.isVisible = false;
+            _textReason.isVisible = false;
+            _imageReason.isVisible = false;
+            _queueOverlay.setCurrentTrack(null);
 
-                    if(track != null)
+            setPlaySkipButtonStates(player.hasPreviousMediaItem(), player.hasNextMediaItem(), player.mediaItemCount > 1);
+            updateQueueState();
+            if (mediaItem == null)
+                return;
+
+            // Resolve the track and artwork together; never read mutable track state from an older request.
+            _mediaUpdateJob = fragment.lifecycleScope.launch(Dispatchers.Main) {
+                try {
+                    val track = withContext(Dispatchers.IO) {
+                        mediaItem.mediaId.toLongOrNull()?.let { StateDatabase.instance.getTrack(it) };
+                    };
+                    _trackCurrent = track;
+                    _buttonsRating.setRatingsFor(track) { _, _, type -> setRatingFrom(type); };
+                    if (track != null)
                         setTrackMetadata(track);
                     _queueOverlay.setCurrentTrack(track);
-                }
 
-                val artist = track?.artistId?.let {
-                    StateDatabase.instance.getArtist(track.artistId);
-                }
-                val album = track?.mediaStoreAlbumId?.let {
-                    StateDatabase.instance.getAlbumByMSID(track.mediaStoreAlbumId);
-                }
+                    val image = withContext(Dispatchers.IO) { track?.getImage(); };
+                    val metadataArt: Any? = metadata?.artworkUri ?: metadata?.artworkData;
+                    val request = image?.getGlideLoad(_imageArt) ?: Glide.with(_imageArt).load(metadataArt);
+                    request
+                        .placeholder(R.drawable.unknown_music)
+                        .fallback(R.drawable.unknown_music)
+                        .error(R.drawable.unknown_music)
+                        .extractBitmap { bitmap ->
+                            if (version == _mediaUpdateVersion && !_isHidden) {
+                                StateApp.instance.activity()?.takeIf { it.fragCurrent == fragment }?.let { activity ->
+                                    if (bitmap == null)
+                                        activity.hideBackgroundTop();
+                                    else
+                                        activity.setBackgroundTop(BitmapDrawable(resources, bitmap), 2.3f, 0.4f) { builder ->
+                                            if (version == _mediaUpdateVersion && !_isHidden)
+                                                builder.transform(BlurTransformation(25, 3));
+                                            else
+                                                builder.load(null as Any?);
+                                        };
+                                }
+                            }
+                        }
+                        .into(_imageArt);
 
+                    val (artist, album) = withContext(Dispatchers.IO) {
+                        Pair(
+                            track?.artistId?.let { StateDatabase.instance.getArtist(it) },
+                            track?.mediaStoreAlbumId?.let { StateDatabase.instance.getAlbumByMSID(it) }
+                        );
+                    };
+                    _starArtist?.isVisible = artist != null;
+                    artist?.let { _starArtist?.setRating(it.score); };
+                    _starAlbum?.isVisible = album != null;
+                    album?.let { _starAlbum?.setRating(it.score); };
 
-                withContext(Dispatchers.Main) {
-                    val index = fragment._player?.player?.currentMediaItemIndex;
-                    val reason = if(index != null) StateQueue.instance.getRecommendationReason(index) else null;
-
-                    if(artist?.score != null) {
-                        _starArtist?.setRating(artist.score);
-                        _starArtist?.isVisible = true;
-                    }
-                    else
-                        _starArtist?.isVisible = false;
-                    if(album?.score != null) {
-                        _starAlbum?.setRating(album.score);
-                        _starAlbum?.isVisible = true;
-                    }
-                    else
-                        _starAlbum?.isVisible = false;
-
-                    if(reason == null || reason.isEmpty()) {
-                        _textReason.isVisible = false;
-                        _imageReason.isVisible = false;
-                    }
-                    else {
+                    val reason = StateQueue.instance.getRecommendationReason(player.currentMediaItemIndex);
+                    _textReason.isVisible = !reason.isNullOrEmpty();
+                    _imageReason.isVisible = !reason.isNullOrEmpty();
+                    if (!reason.isNullOrEmpty())
                         _textReason.text = "Reason: " + reason;
-                        _textReason.isVisible = true;
-                        _imageReason.isVisible = true;
-                    }
                 }
-            }
+                catch (ex: CancellationException) {
+                    throw ex;
+                }
+                catch (ex: Exception) {
+                    Logger.e("PlaybackFragment", "Failed to update current track artwork", ex);
+                }
+            };
+        }
+
+        private fun cancelMediaUpdate() {
+            _mediaUpdateVersion++;
+            _mediaUpdateJob?.cancel();
+            _mediaUpdateJob = null;
+            Glide.with(_imageArt).clear(_imageArt);
         }
 
         fun onPlayingChanged(isPlaying: Boolean) {
@@ -600,60 +655,7 @@ class PlaybackFragment: MainFragment() {
                 setPlayButtonState(isPlaying);
             }
         }
-        fun onMediaMetadataChanged(player: Player, mediaMetadata: MediaMetadata?, track: DBTrack? = null) {
-            val abc = "";
-            fragment.lifecycleScope.launch(Dispatchers.Main) {
-                if(mediaMetadata == null)
-                    return@launch; //TODO: Clear;
-                try {
 
-                    setPlaySkipButtonStates(player.hasPreviousMediaItem(), player.hasNextMediaItem(), player.mediaItemCount > 1);
-                    updateQueueState();
-                    /*_imageArt.setAlbumArt(mediaMetadata, colorIntercept = {
-                        if((it?.dominant ?: it?.darkVibrant) != null)
-                        StateApp.instance.activity()?.setBackgroundBottomGradient((it!!.dominant ?: it.darkVibrant!!), 0.5f, 0.6f);
-                    })*/
-
-                    val result = withContext(Dispatchers.IO) {
-                        val trackImage = _trackCurrent?.getImage();
-                        return@withContext trackImage;
-                    }
-                    if(result != null)
-                        result.getGlideLoad(_imageArt)!!
-                            .extractBitmap({
-                                if(it != null)
-                                    StateApp.instance.activity()?.let { act ->
-                                        act.setBackgroundTop(BitmapDrawable(it), 2.3f, 0.4f, {
-                                            it.transform(BlurTransformation(25, 3))
-                                        });
-                                        //act.setBackgroundBottomGradient(android.graphics.Color.BLACK, 0.3f);
-                                    };
-                            }).into(_imageArt);
-                    else
-                        _imageArt.setAlbumArt(mediaMetadata, bitmapIntercept = {
-                            if(it != null)
-                                StateApp.instance.activity()?.let { act ->
-                                    act.setBackgroundTop(BitmapDrawable(it), 2.3f, 0.4f, {
-                                        it.transform(BlurTransformation(25, 3))
-                                    });
-                                    //act.setBackgroundBottomGradient(android.graphics.Color.BLACK, 0.3f);
-                                };
-                        })
-                    if(track == null)
-                        return@launch;
-                    _textTitle.text = (track?.name ?: mediaMetadata.title);
-                    _textArtist.text = (track?.artistLine ?: mediaMetadata.artist).let { if(it.isNullOrEmpty()) "Unknown Artist" else it };
-                    _textAlbum.text = (track?.albumLine ?: mediaMetadata.albumTitle)
-
-                    //_imageArtist.isVisible = !_textArtist.text.isEmpty();
-                    //_imageAlbum.isVisible = !_textAlbum.text.isEmpty();
-
-                }
-                catch(ex: Throwable) {
-
-                }
-            }
-        }
         fun setTrackMetadata(track: DBTrack) {
             _textTitle.text = track.name;
             _textArtist.text = track.artistLine.let { if(it.isNullOrEmpty()) "Unknown Artist" else it };
@@ -765,6 +767,7 @@ class PlaybackFragment: MainFragment() {
         }
 
         fun onShown(parameter: Any? = null) {
+            _isHidden = false;
             if(parameter is IPlayable) {
                 val player = fragment?._player?.player;
                 if(player != null) {
@@ -811,21 +814,22 @@ class PlaybackFragment: MainFragment() {
                 }, parameter.playSettings.index);
             }
             if(parameter == null) {
-                val player = PlaybackService._lastPlayer ?: return;
-                val mediaItem = PlaybackService._currentMediaItem ?: return;
-
-                val trackId = mediaItem?.mediaId?.toLongOrNull()
-                if(trackId != null)
-                    setCurrentTrack(trackId);
-                onMediaMetadataChanged(player, mediaItem.mediaMetadata,);
+                val manager = fragment._player ?: return;
+                val player = manager.player;
+                val mediaItem = manager.lastMediaItem ?: player.currentMediaItem;
+                updateCurrentMedia(player, mediaItem, mediaItem?.mediaMetadata);
+                _listener.onMediaMetadataChanged(player, player.mediaMetadata);
             }
         }
 
         fun onHide() {
-            
+            _isHidden = true;
+            cancelMediaUpdate();
         }
 
         fun cleanup(){
+            _isHidden = true;
+            cancelMediaUpdate();
             PlaybackEqualizer.controller.onStateChanged.remove(this)
             fragment._player?.unsubscribe(this);
         }

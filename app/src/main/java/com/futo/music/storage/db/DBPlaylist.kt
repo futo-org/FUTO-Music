@@ -110,6 +110,9 @@ interface DBPlaylistDao {
     @Query("SELECT * FROM playlists WHERE name = :name")
     fun getByName(name: String): DBPlaylist?;
 
+    @Query("SELECT EXISTS(SELECT 1 FROM playlists WHERE name = :name AND (:excludingId IS NULL OR id != :excludingId))")
+    fun nameExists(name: String, excludingId: Long? = null): Boolean;
+
     @Query("SELECT COUNT(*) FROM playlists")
     fun count(): Int;
 

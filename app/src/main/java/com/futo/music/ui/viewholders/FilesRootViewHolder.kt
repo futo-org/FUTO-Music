@@ -6,6 +6,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
+import com.futo.music.files.toDisplayPath
 import com.futo.music.R
 import com.futo.music.constructs.Event2
 import com.futo.music.states.StateFiles
@@ -48,7 +49,7 @@ class FilesRootViewHolder(val viewGroup: ViewGroup) : IFilesView {
         if(value !is DBDirectory)
             return;
         _textName.text = value.name;
-        _textMetadata.text = value.path;
+        _textMetadata.text = value.path.toDisplayPath(value.name);
 
         if(value is DBDirectory && StateFiles.instance.dirsInaccessibleIds.contains(value.id))
             _imageThumbnail.setImageResource(R.drawable.ic_folder_limited_pred)

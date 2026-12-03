@@ -12,16 +12,14 @@ import androidx.recyclerview.widget.RecyclerView.ViewHolder
 import com.futo.music.R
 import com.futo.music.constructs.Event1
 import com.futo.music.models.playable.IPlayableTrack
-import com.futo.music.states.StateApp
+import com.futo.music.ui.views.images.PlayableThumbnailLoader
 import com.futo.music.storage.db.DBTrack
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class TrackListEditorViewHolder : ViewHolder {
     private val _root: ConstraintLayout;
     private val _imageDragDrop: ImageButton
     private val _imageThumbnail: ImageView;
+    private val thumbnailLoader: PlayableThumbnailLoader;
     private val _textName: TextView;
     private val _textMetadata: TextView;
 
@@ -46,6 +44,7 @@ class TrackListEditorViewHolder : ViewHolder {
         _textName = view.findViewById(R.id.text_name);
         _textMetadata = view.findViewById(R.id.text_metadata);
         _imageThumbnail = view.findViewById(R.id.image_thumbnail);
+        thumbnailLoader = PlayableThumbnailLoader(_imageThumbnail);
         _imageDragDrop = view.findViewById(R.id.image_drag_drop);
         _buttonDelete = view.findViewById(R.id.button_delete);
         _buttonMore = view.findViewById(R.id.button_more);
@@ -99,20 +98,11 @@ class TrackListEditorViewHolder : ViewHolder {
             }
 
             if(thumbnailVisible) {
-                StateApp.instance.scopeOrNull?.launch(Dispatchers.IO) {
-                    t.getImage().let {
-                        withContext(Dispatchers.Main) {
-                            if(trackCurrent != t) return@withContext
-                            if (it?.isEmpty == false)
-                                it.setImageView(_imageThumbnail, R.drawable.unknown_music);
-                            else
-                                _imageThumbnail.setImageResource(R.drawable.unknown_music);
-                            _imageThumbnail.visibility = View.VISIBLE;
-                        }
-                    }
-                }
+                _imageThumbnail.visibility = View.VISIBLE;
+                thumbnailLoader.load(t, R.drawable.unknown_music);
             }
             else {
+                thumbnailLoader.clear();
                 _imageThumbnail.visibility = View.GONE;
             }
 

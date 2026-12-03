@@ -16,6 +16,7 @@ import com.futo.music.fragments.top.NavigationTopBarFragment
 import com.futo.music.models.playable.IPlayable
 import com.futo.music.openPlayable
 import com.futo.music.states.StateDatabase
+import com.futo.music.states.StateApp
 import com.futo.music.ui.adapters.AnyAdapterView
 import com.futo.music.ui.adapters.AnyAdapterView.Companion.asAny
 import com.futo.music.ui.buttons.PillButton
@@ -48,6 +49,7 @@ class RatingsListFragment: MainFragment() {
     override fun onHide() {
         super.onHide();
         _view?.onHide();
+        StateApp.instance.activity()?.getFragment<HomeFragment>()?.clearUnratedCache();
     }
 
     override fun onCreateMainView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {

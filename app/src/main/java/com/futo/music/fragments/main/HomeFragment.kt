@@ -277,8 +277,10 @@ class HomeFragment: MainFragment() {
                 }
             }
             gridUnrated.onClick.subscribe {
-                fragment.clearUnratedCache();
                 it.openPlayable(fragment, true);
+            }
+            gridUnrated.onLongClick.subscribe {
+                it.openPlayable(fragment, preferMenu = true);
             }
             gridUnrated.setButtonListener {
                 fragment.navigate<RatingsListFragment>();
@@ -508,7 +510,6 @@ class HomeFragment: MainFragment() {
                         fragment._dataSongNew = null;
                         fragment._dataPlaylists = null;
                         fragment._dataCacheTime = null;
-                        fragment._dataUnrated = null;
                         fragment._dataMostPlayed = null;
                     }
                 }

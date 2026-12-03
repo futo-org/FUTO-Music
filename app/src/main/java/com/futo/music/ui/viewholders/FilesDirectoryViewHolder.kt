@@ -1,6 +1,5 @@
 package com.futo.music.ui.viewholders
 
-import android.net.Uri
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.ImageButton
@@ -9,6 +8,7 @@ import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
 import com.bumptech.glide.Glide
+import com.futo.music.files.toDisplayPath
 import com.futo.music.R
 import com.futo.music.constructs.Event2
 import com.futo.music.files.DocumentDirectoryItem
@@ -54,16 +54,7 @@ class FilesDirectoryViewHolder(val viewGroup: ViewGroup) : IFilesView {
             return;
         _textName.text = value.name;
 
-        try {
-            val parsed = Uri.parse(value.path);
-            if(parsed.lastPathSegment != null && parsed.lastPathSegment?.contains("/") ?: false)
-                _textMetadata.text = parsed.lastPathSegment;
-            else
-                _textMetadata.text = value.path;
-        }
-        catch (ex: Throwable) {
-            _textMetadata.text = value.path;
-        }
+        _textMetadata.text = value.path.toDisplayPath(value.name);
 
         val img = StateFiles.instance.getDirectoryImage(value.path);
         Glide.with(_imageThumbnail)
