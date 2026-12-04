@@ -12,6 +12,10 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.futo.music.R
+import com.futo.music.fragments.main.FilesFragment
+import com.futo.music.fragments.main.NotificationOverlayView
+import com.futo.music.fragments.main.SettingsFragment
+import com.futo.music.states.StateAnnouncement
 import com.futo.music.fragments.main.MainFragment
 import com.futo.music.states.StateApp
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +29,7 @@ class NavigationTopBarFragment : TopFragment() {
     private var _buttonNotifCount: TextView? = null;
     private var _textTitle: TextView? = null;
 
+    private var _buttonFilesIcon: ImageView? = null;
     private var _buttonSettings: ConstraintLayout? = null;
     private var _buttonSettingsIcon: ImageView? = null;
 
@@ -36,7 +41,7 @@ class NavigationTopBarFragment : TopFragment() {
     private var _title: String = "";
 
     fun updateNotifCount() {
-        val currentAnnouncements = listOf<Any>()//StateAnnouncement.instance.getVisibleAnnouncements();
+        val currentAnnouncements = StateAnnouncement.instance.getVisibleAnnouncements();
         if(currentAnnouncements.any())
             _buttonNotifCount?.let {
                 it.text = currentAnnouncements.size.toString();
@@ -48,18 +53,24 @@ class NavigationTopBarFragment : TopFragment() {
                 it.visibility = View.GONE;
             }
 
-        _buttonNotifIcon?.let {
-            it.isVisible = false;
-        }
-        _buttonNotifCount?.let {
-            it.isVisible = false;
-        }
-        _buttonSettings?.let {
-            it.isVisible = false;
+    }
+
+    override fun onResume() {
+        super.onResume();
+        updateNotifCount();
+        StateAnnouncement.instance.onAnnouncementChanged.subscribe(this) {
+            lifecycleScope.launch(Dispatchers.Main) { updateNotifCount(); }
         }
     }
 
+    override fun onPause() {
+        StateAnnouncement.instance.onAnnouncementChanged.remove(this);
+        super.onPause();
+    }
+
     override fun onShown(parameter: Any?) {
+        _buttonFilesIcon?.setImageResource(if (currentMain is FilesFragment) R.drawable.ic_files_active else R.drawable.ic_files);
+        updateNotifCount();
         _buttonGeneral?.isVisible = false;
         _buttonGeneral?.setOnClickListener {  };
         _buttonGeneral2?.isVisible = false;
@@ -110,8 +121,18 @@ class NavigationTopBarFragment : TopFragment() {
         _buttonBack = view.findViewById(R.id.button_back);
         _buttonNotifIcon = view.findViewById(R.id.button_notifs_icon);
         _buttonNotifCount = view.findViewById(R.id.button_notifs_count);
+        _buttonFilesIcon = view.findViewById(R.id.button_files_icon);
+        view.findViewById<View>(R.id.button_files).setOnClickListener { StateApp.instance.activity()?.toggleFiles(); }
+        _buttonNotifs?.setOnClickListener {
+            if (currentMain is NotificationOverlayView.Frag) closeSegment();
+            else navigate<NotificationOverlayView.Frag>();
+        }
         _buttonSettings = view.findViewById(R.id.button_settings);
         _buttonSettingsIcon = view.findViewById(R.id.button_settings_icon);
+        _buttonSettings?.setOnClickListener {
+            if (currentMain is SettingsFragment) closeSegment();
+            else navigate<SettingsFragment>();
+        }
         _buttonGeneral = view.findViewById(R.id.button_general);
         _buttonGeneralIcon = view.findViewById(R.id.button_general_icon);
         _buttonGeneral2 = view.findViewById(R.id.button_general2);

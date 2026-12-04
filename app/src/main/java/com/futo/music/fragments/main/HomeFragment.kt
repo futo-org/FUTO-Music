@@ -41,7 +41,6 @@ import com.futo.music.ui.buttons.StandardButton
 import com.futo.music.ui.views.collections.CollectionBrowserView
 import com.futo.music.dp
 import com.futo.music.ui.views.containers.ContentGrid
-import com.google.android.material.tabs.TabLayout
 import com.futo.music.logging.Logger
 import com.futo.music.ui.views.general.SearchBarView
 import com.futo.music.ui.views.general.SortDropdownType
@@ -55,7 +54,7 @@ import kotlinx.coroutines.withContext
 import java.time.OffsetDateTime
 
 class HomeFragment: MainFragment() {
-    private enum class HomeTab(val title: Int, val icon: Int) {
+    enum class HomeTab(val title: Int, val icon: Int) {
         Overview(R.string.home_tab_overview, R.drawable.ic_home),
         Artists(R.string.home_tab_artists, R.drawable.ic_artist),
         Albums(R.string.home_tab_albums, R.drawable.ic_album),
@@ -65,6 +64,8 @@ class HomeFragment: MainFragment() {
 
     private var selectedTab = HomeTab.Overview
     private var collectionStates = Bundle()
+
+    val currentTab: HomeTab get() = selectedTab
 
     override val isMainView : Boolean = true;
     override val isTab: Boolean = true;
@@ -93,6 +94,14 @@ class HomeFragment: MainFragment() {
     var _songNewStateSave: Parcelable? = null;
     var _mostPlayedStateSave: Parcelable? = null;
     var _globalStateSave: Parcelable? = null;
+
+    fun selectTab(tab: HomeTab) {
+        val view = _view;
+        if (view == null)
+            selectedTab = tab;
+        else
+            view.selectTab(tab);
+    }
 
     fun clearCache() {
         _dataAlbums = null;
@@ -193,7 +202,6 @@ class HomeFragment: MainFragment() {
         private val collectionViews = mutableMapOf<HomeTab, CollectionBrowserView>()
         private val loadedTabs = mutableSetOf<HomeTab>()
         private var collectionJob: Job? = null
-        private val tabs: TabLayout
         private val collectionContainer: FrameLayout
         private val collectionPages: FrameLayout
         private val createPlaylist: ImageButton
@@ -218,7 +226,6 @@ class HomeFragment: MainFragment() {
 
 
         init {
-            tabs = findViewById(R.id.home_tabs)
             collectionContainer = findViewById(R.id.home_collection_container)
             collectionPages = findViewById(R.id.home_collection_pages)
             createPlaylist = findViewById(R.id.home_create_playlist)
@@ -398,26 +405,18 @@ class HomeFragment: MainFragment() {
                 ), true)
             }
 
-            HomeTab.entries.forEach { tab ->
-                tabs.addTab(tabs.newTab()
-                    .setText(tab.title)
-                    .setIcon(tab.icon)
-                    .setCustomView(R.layout.view_home_tab), false)
-            }
             createPlaylist.setOnClickListener { showNewPlaylistDialog() }
-            tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-                override fun onTabSelected(tab: TabLayout.Tab) {
-                    showTab(HomeTab.entries[tab.position])
-                }
-                override fun onTabUnselected(tab: TabLayout.Tab) {
-                    search.closeKeyboard(fragment.activity)
-                    collectionViews[HomeTab.entries[tab.position]]?.search?.closeKeyboard(fragment.activity)
-                }
-                override fun onTabReselected(tab: TabLayout.Tab) {
-                    if (fragment.selectedTab != HomeTab.Overview) reloadCollection()
-                }
-            })
-            tabs.getTabAt(fragment.selectedTab.ordinal)?.select()
+            showTab(fragment.selectedTab)
+        }
+
+        fun selectTab(tab: HomeTab) {
+            if (fragment.selectedTab == tab) {
+                if (tab != HomeTab.Overview) reloadCollection()
+                return
+            }
+            search.closeKeyboard(fragment.activity)
+            collectionViews[fragment.selectedTab]?.search?.closeKeyboard(fragment.activity)
+            showTab(tab)
         }
 
         private fun showTab(tab: HomeTab) {

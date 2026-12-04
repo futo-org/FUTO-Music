@@ -59,4 +59,17 @@
     <string name="not_enough_storage">The operation failed because of storage issues</string>
     <string name="install_failed_device_installer_broken">Failed to start system installer. Your device’s ROM is not compatible with automatic updates.</string>
 
+    <string name="navigation_files">Files</string>
+    <string name="files_add_directory">Add directory</string>
+    <string name="files_help">Files help</string>
+    <string name="playable_type_song">Song</string>
+    <string name="playable_type_album">Album</string>
+    <string name="playable_type_artist">Artist</string>
+    <string name="playable_type_playlist">Playlist</string>
+    <string name="playable_type_vibe">Vibe</string>
+    <string name="playable_subtitle">%1$s · %2$s</string>
+    <plurals name="playable_track_count">
+        <item quantity="one">%d track</item>
+        <item quantity="other">%d tracks</item>
+    </plurals>
 </resources>

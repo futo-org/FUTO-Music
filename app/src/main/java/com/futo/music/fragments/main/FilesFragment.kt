@@ -18,6 +18,7 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.futo.music.BuildConfig
 import com.futo.music.PlaySettings
 import com.futo.music.R
 import com.futo.music.UIDialogs
@@ -27,7 +28,7 @@ import com.futo.music.files.DocumentFileItem
 import com.futo.music.files.FastDocumentFile
 import com.futo.music.files.M3UPlaylist
 import com.futo.music.fragments.MainFragView
-import com.futo.music.fragments.top.NavigationTopBarFragment
+import com.futo.music.ui.views.topbars.GeneralTopBarView
 import com.futo.music.logging.Logger
 import com.futo.music.models.ImageVariable
 import com.futo.music.models.playable.Vibe
@@ -105,7 +106,7 @@ class FilesFragment: MainFragment() {
     }
 
 
-    class FragView(frag: FilesFragment, inflater: LayoutInflater): MainFragView<FilesFragment>(frag, inflater, R.layout.fragment_recycler) {
+    class FragView(frag: FilesFragment, inflater: LayoutInflater): MainFragView<FilesFragment>(frag, inflater, R.layout.fragment_files) {
 
         val filesAdapter: FilesAdapter;
 
@@ -117,6 +118,14 @@ class FilesFragment: MainFragment() {
         val emptyView2: NoResultsView;
 
         init {
+            findViewById<GeneralTopBarView>(R.id.topbar).apply {
+                setFragment(fragment);
+                setTitleMini("(v${BuildConfig.VERSION_CODE})");
+                setTitlePress { StateApp.instance.activity()?.showAlphaNotice(); }
+                setHelpButton { showHelp(); }
+            }
+            findViewById<View>(R.id.files_add_directory).setOnClickListener { addDirectory(); }
+
             val recycler = findViewById<RecyclerView>(R.id.recycler);
 
             recycler.addItemDecoration(VerticalSpacingDecoration(5.dp(resources), 100.dp(resources)));
@@ -448,57 +457,54 @@ class FilesFragment: MainFragment() {
         }
 
         fun onShown(paramter: Any? = null) {
-            fragment.topBar?.let {
-                if(it is NavigationTopBarFragment) {
-                    it.setGeneralButton2(R.drawable.ic_help) {
-                        UIDialogs.showGuideDialog(context, fragment.lifecycleScope, listOf(
-                            UIDialogs.Companion.GuideItem("File Directories", "Access your media from the filesystem directly, as well as providing the app with additional folder metadata.", R.drawable.ic_files),
-                            UIDialogs.Companion.GuideItem("Album Thumbnails", "Adding directories that contain your media files allows for scanning for thumbnail images (eg. folder.jpg) to display in the app.", R.drawable.ic_album),
-                            UIDialogs.Companion.GuideItem("Playlist Files", "Playlist files (.m3u) are automatically found and synced on startup after selecting them.", R.drawable.ic_playlist_add,
-                                listOf())
-                        ), finalText = "Ok")
-                    }
-                    it.setGeneralButton(R.drawable.ic_add) {
-                        StateApp.instance.activity()?.pickFolder { uri ->
-                            if(uri == null)
-                                return@pickFolder;
-                            fragment.lifecycleScope.launch(Dispatchers.IO) {
-                                try {
-                                    val doc = DocumentFile.fromTreeUri(context, uri);
+            updateContent();
+        }
 
-                                    if (doc?.name == null)
-                                        UIDialogs.toast("No document found?");
+        private fun showHelp() {
+            UIDialogs.showGuideDialog(context, fragment.lifecycleScope, listOf(
+                UIDialogs.Companion.GuideItem("File Directories", "Access your media from the filesystem directly, as well as providing the app with additional folder metadata.", R.drawable.ic_files),
+                UIDialogs.Companion.GuideItem("Album Thumbnails", "Adding directories that contain your media files allows for scanning for thumbnail images (eg. folder.jpg) to display in the app.", R.drawable.ic_album),
+                UIDialogs.Companion.GuideItem("Playlist Files", "Playlist files (.m3u) are automatically found and synced on startup after selecting them.", R.drawable.ic_playlist_add,
+                    listOf())
+            ), finalText = "Ok")
+        }
 
-                                    val item = DBDirectory(
-                                        0,
-                                        doc!!.name!!,
-                                        OffsetDateTime.now(),
-                                        OffsetDateTime.now(),
-                                        uri.toString(), false
-                                    );
-                                    val ids = StateDatabase.instance.db.directoryDao().insert(item);
-                                    withContext(Dispatchers.Main) {
-                                        updateContent();
-                                    }
-                                    if(ids.size > 0) {
-                                        val refetch = StateDatabase.instance.db.directoryDao().get(ids.first());
-                                        if(refetch != null)
-                                            StateFiles.instance.scanAndProcessDirectory(context, refetch, null, false, true);
-                                    }
-                                }
-                                catch(ex: Throwable) {
-                                    withContext(Dispatchers.Main) {
-                                        UIDialogs.appToast("Failed to get document:\n" + ex.message);
-                                        Logger.e("FilesFragment", "Failed to get document", ex);
-                                    }
-                                }
-                            }
+        private fun addDirectory() {
+            StateApp.instance.activity()?.pickFolder { uri ->
+                if(uri == null)
+                    return@pickFolder;
+                fragment.lifecycleScope.launch(Dispatchers.IO) {
+                    try {
+                        val doc = DocumentFile.fromTreeUri(context, uri);
+
+                        if (doc?.name == null)
+                            UIDialogs.toast("No document found?");
+
+                        val item = DBDirectory(
+                            0,
+                            doc!!.name!!,
+                            OffsetDateTime.now(),
+                            OffsetDateTime.now(),
+                            uri.toString(), false
+                        );
+                        val ids = StateDatabase.instance.db.directoryDao().insert(item);
+                        withContext(Dispatchers.Main) {
+                            updateContent();
                         }
-
-                    };
+                        if(ids.size > 0) {
+                            val refetch = StateDatabase.instance.db.directoryDao().get(ids.first());
+                            if(refetch != null)
+                                StateFiles.instance.scanAndProcessDirectory(context, refetch, null, false, true);
+                        }
+                    }
+                    catch(ex: Throwable) {
+                        withContext(Dispatchers.Main) {
+                            UIDialogs.appToast("Failed to get document:\n" + ex.message);
+                            Logger.e("FilesFragment", "Failed to get document", ex);
+                        }
+                    }
                 }
             }
-            updateContent();
         }
 
         fun onHide() {

@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.lifecycle.lifecycleScope
 import com.futo.music.R
+import com.futo.music.fragments.main.FilesFragment
 import com.futo.music.fragments.main.MainFragment
 import com.futo.music.fragments.main.NotificationOverlayView
 import com.futo.music.fragments.main.SettingsFragment
@@ -27,6 +28,8 @@ class NavigationTopBarView: ConstraintLayout {
     private val _buttonNotifCount: TextView;
     private val _textTitle: TextView;
 
+    private val _buttonFiles: ConstraintLayout;
+    private val _buttonFilesIcon: ImageView;
     private val _buttonSettings: ConstraintLayout;
     private val _buttonSettingsIcon: ImageView;
 
@@ -45,6 +48,10 @@ class NavigationTopBarView: ConstraintLayout {
         _buttonNotifIcon = findViewById(R.id.button_notifs_icon);
         _buttonNotifCount = findViewById(R.id.button_notifs_count);
         _buttonBack = findViewById(R.id.button_back)
+
+        _buttonFiles = findViewById(R.id.button_files);
+        _buttonFilesIcon = findViewById(R.id.button_files_icon);
+        _buttonFiles.setOnClickListener { StateApp.instance.activity()?.toggleFiles(); }
 
         _buttonSettings = findViewById(R.id.button_settings);
         _buttonSettingsIcon = findViewById(R.id.button_settings_icon);
@@ -114,6 +121,7 @@ class NavigationTopBarView: ConstraintLayout {
 
     fun setFragment(parentFrag: MainFragment) {
         _parentFragment = parentFrag;
+        _buttonFilesIcon.setImageResource(if (parentFrag is FilesFragment) R.drawable.ic_files_active else R.drawable.ic_files);
 
         if(_parentFragment is NotificationOverlayView.Frag)
             _buttonNotifIcon.setImageResource(R.drawable.ic_notifications_filled);

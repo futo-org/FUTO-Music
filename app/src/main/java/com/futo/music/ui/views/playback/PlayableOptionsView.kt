@@ -25,6 +25,10 @@ import com.futo.music.getPlayedDate
 import com.futo.music.isHidden
 import com.futo.music.logging.Logger
 import com.futo.music.models.playable.IPlayable
+import com.futo.music.models.playable.PlayableType
+import com.futo.music.models.playable.Album
+import com.futo.music.models.playable.Track
+import com.futo.music.ui.views.images.PlayableThumbnailLoader
 import com.futo.music.models.playable.IPlayableTrack
 import com.futo.music.states.StateApp
 import com.futo.music.states.StateDatabase
@@ -70,6 +74,8 @@ class PlayableOptionsView: ConstraintLayout {
     private val _buttonUnhide: ListButton;
 
     private val _textTitle: TextView;
+    private val _textSubtitle: TextView;
+    private val _thumbnailLoader: PlayableThumbnailLoader;
 
     val onHide = Event0();
 
@@ -90,6 +96,8 @@ class PlayableOptionsView: ConstraintLayout {
         _buttonPlayNext = findViewById(R.id.button_play_next);
         _buttonQueueAdd = findViewById(R.id.button_queue_add);
         _textTitle = findViewById(R.id.text_title);
+        _textSubtitle = findViewById(R.id.text_playable_subtitle);
+        _thumbnailLoader = PlayableThumbnailLoader(findViewById(R.id.image_playable_art));
 
         _ratings = findViewById(R.id.ratings);
 
@@ -354,13 +362,54 @@ class PlayableOptionsView: ConstraintLayout {
         setButtons(playable, parentPlayable);
 
         _textTitle.text = playable.name;
-        if(_textTitle.text.isEmpty())
-            _textTitle.isVisible = false;
-        else
-            _textTitle.isVisible = true;
+        _textTitle.isVisible = playable.name.isNotBlank();
+        _textSubtitle.text = getSubtitle(playable);
+        _textSubtitle.isVisible = _textSubtitle.text.isNotBlank();
+        val artwork = object : IPlayable by playable {
+            override fun getImage() = when (playable) {
+                is DBTrack -> StateDatabase.instance.getTrackAlbums(playable.id)
+                    .firstNotNullOfOrNull { it.getImage()?.takeUnless { image -> image.isEmpty } }
+                    ?: playable.getImage();
+                is Track -> playable.album?.getImage() ?: playable.getImage();
+                else -> playable.getImage();
+            };
+        };
+        val placeholder = when (playable.type) {
+            PlayableType.Album -> R.drawable.unknown_album;
+            PlayableType.Playlist -> R.drawable.unknown_playlist;
+            else -> R.drawable.unknown_music;
+        };
+        _thumbnailLoader.load(artwork, placeholder);
 
         _ratings.setRatingsFor(playable);
     }
+    private fun getSubtitle(playable: IPlayable): String {
+        val type = when (playable.type) {
+            PlayableType.Track -> R.string.playable_type_song;
+            PlayableType.Album -> R.string.playable_type_album;
+            PlayableType.Artist -> R.string.playable_type_artist;
+            PlayableType.Playlist -> R.string.playable_type_playlist;
+            PlayableType.Vibe -> R.string.playable_type_vibe;
+            else -> null;
+        }?.let { context.getString(it) };
+        val detail = when (playable) {
+            is DBTrack -> playable.artistLine?.takeIf { it.isNotBlank() } ?: playable.author;
+            is DBAlbum -> playable.authors;
+            is Track -> playable.artist?.name;
+            is Album -> playable.artist?.name;
+            is DBPlaylist -> getTrackCount(playable.trackCount);
+            is DBArtist -> getTrackCount(playable.trackCount);
+            else -> null;
+        }?.trim()?.takeIf { it.isNotBlank() };
+        return if (type != null && detail != null)
+            context.getString(R.string.playable_subtitle, type, detail)
+        else detail ?: type ?: "";
+    }
+
+    private fun getTrackCount(count: Int): String? {
+        return if (count >= 0) resources.getQuantityString(R.plurals.playable_track_count, count, count) else null;
+    }
+
     fun hide() {
         onHide.emit();
     }

@@ -11,39 +11,12 @@
         app:GeneralTopBar_text="Alpha"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <com.google.android.material.tabs.TabLayout
-        android:id="@+id/home_tabs"
-        android:layout_width="match_parent"
-        android:layout_height="64dp"
-        android:layout_marginHorizontal="12dp"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/background_bar_transparant_round_15dp"
-        android:clipToOutline="true"
-        app:tabMode="fixed"
-        app:tabGravity="fill"
-        app:tabMinWidth="0dp"
-        app:tabPaddingStart="4dp"
-        app:tabPaddingEnd="4dp"
-        app:tabPaddingTop="8dp"
-        app:tabPaddingBottom="8dp"
-        app:tabTextAppearance="@style/HomeTabText"
-        app:tabTextColor="@color/gray_ac"
-        app:tabSelectedTextColor="@color/white"
-        app:tabIconTint="@color/home_tab_content"
-        app:tabIndicator="@drawable/home_tab_indicator"
-        app:tabIndicatorColor="#22FFFFFF"
-        app:tabIndicatorGravity="stretch"
-        app:tabIndicatorFullWidth="true"
-        app:tabRippleColor="@null"
-        app:tabUnboundedRipple="false"
-        app:layout_constraintTop_toBottomOf="@id/topbar" />
-
     <FrameLayout
         android:id="@+id/home_collection_container"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:visibility="gone"
-        app:layout_constraintTop_toBottomOf="@id/home_tabs"
+        app:layout_constraintTop_toBottomOf="@id/topbar"
         app:layout_constraintBottom_toBottomOf="parent">
 
         <FrameLayout
@@ -74,7 +47,7 @@
         android:id="@+id/scroller"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        app:layout_constraintTop_toBottomOf="@id/home_tabs"
+        app:layout_constraintTop_toBottomOf="@id/topbar"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintLeft_toLeftOf="parent"
         app:layout_constraintRight_toRightOf="parent"

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <dimen name="bottom_navigation_horizontal_margin">12dp</dimen>
+    <color name="home_tab_indicator_tint">#22FFFFFF</color>
     <string name="home_tab_overview">Home</string>
     <string name="home_tab_artists">Artists</string>
     <string name="home_tab_albums">Albums</string>

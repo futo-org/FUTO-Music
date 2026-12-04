@@ -3,6 +3,8 @@ package com.futo.music.fragments.bottom
 import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -17,15 +19,13 @@ import com.futo.music.fragments.main.FilesFragment
 import com.futo.music.fragments.main.HomeFragment
 import com.futo.music.fragments.main.MainFragment
 import com.futo.music.fragments.main.PlaybackFragment
-import com.futo.music.fragments.main.SearchFragment
-import com.futo.music.fragments.main.SettingsFragment
 import com.futo.music.logging.Logger
 import com.futo.music.logic.PlayerManager
 import com.futo.music.models.ImageVariable
 import com.futo.music.states.SessionAnnouncement
 import com.futo.music.states.StateAnnouncement
 import com.futo.music.states.StateApp
-import com.futo.music.ui.buttons.MenuBottomButton
+import com.google.android.material.tabs.TabLayout
 import com.futo.music.ui.views.playback.PlaybackPeekView
 import com.futo.music.ui.views.progress.ProgressBar
 import kotlinx.coroutines.Dispatchers
@@ -98,14 +98,10 @@ class MenuBottomBarFragment : BotFragment() {
 
             private val _progress: ProgressBar;
 
-            private val _buttonHome: MenuBottomButton;
-            private val _buttonSearch: MenuBottomButton;
-            private val _buttonFiles: MenuBottomButton;
-            private val _buttonSettings: MenuBottomButton?;
-
-            private val _buttonsMenu: List<MenuBottomButton>
-
-
+            private val _tabs: TabLayout;
+            private val _tabIndicator: Drawable;
+            private val _hiddenTabIndicator = ColorDrawable(Color.TRANSPARENT);
+            private var updatingTabs = false;
 
             val containerProgress: ConstraintLayout;
             val textProgressTitle: TextView;
@@ -121,36 +117,26 @@ class MenuBottomBarFragment : BotFragment() {
                 _inflater = inflater;
                 inflater.inflate(R.layout.fragment_overview_bottom_bar, this);
 
-                _buttonHome = findViewById(R.id.button_home);
-                _buttonSearch = findViewById(R.id.button_search);
-                _buttonFiles = findViewById(R.id.button_files);
-                _buttonSettings = findViewById(R.id.button_settings);
-                _buttonsMenu = listOf(_buttonHome, _buttonSearch, _buttonFiles);
-
+                _tabs = findViewById(R.id.home_tabs);
+                _tabIndicator = _tabs.tabSelectedIndicator;
+                HomeFragment.HomeTab.entries.forEach { tab ->
+                    _tabs.addTab(_tabs.newTab()
+                        .setText(tab.title)
+                        .setIcon(tab.icon)
+                        .setCustomView(R.layout.view_home_tab), false);
+                }
+                _tabs.getTabAt(fragment.requireFragment<HomeFragment>().currentTab.ordinal)?.select();
+                _tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+                    override fun onTabSelected(tab: TabLayout.Tab) { openHomeTab(tab); }
+                    override fun onTabUnselected(tab: TabLayout.Tab) {}
+                    override fun onTabReselected(tab: TabLayout.Tab) { openHomeTab(tab); }
+                });
 
                 containerProgress = findViewById(R.id.progress_container);
                 textProgressTitle = findViewById(R.id.text_progress_title);
                 textProgressDescription = findViewById(R.id.text_progress_description);
                 progressAnn = findViewById(R.id.progress_ann);
                 imageProgress = findViewById(R.id.progress_image);
-
-                _buttonHome.onClick.subscribe {
-                    _buttonsMenu.forEach { it.setActive(false) };
-                    fragment.navigate<HomeFragment>();
-                }
-                _buttonSearch?.onClick?.subscribe {
-                    _buttonsMenu.forEach { it.setActive(false) };
-                    fragment.navigate<SearchFragment>();
-                }
-                _buttonFiles.onClick.subscribe {
-                    _buttonsMenu.forEach { it.setActive(false) };
-                    //UIDialogs.toast("Files implementation pending");
-                    fragment.navigate<FilesFragment>();
-                }
-                _buttonSettings?.onClick?.subscribe {
-                    _buttonsMenu.forEach { it.setActive(false) };
-                    fragment.navigate<SettingsFragment>();
-                }
 
                 _playerPeek = findViewById(R.id.player_peek);
                 _progress = findViewById(R.id.progress);
@@ -174,26 +160,35 @@ class MenuBottomBarFragment : BotFragment() {
             }
 
             fun updateBottomMenuState(currentFragment: MainFragment) {
-                if(currentFragment is HomeFragment) {
-                    _buttonsMenu.forEach { it.setActive(false) };
-                    _buttonHome.setActive(true);
-                }
-                else if(currentFragment is FilesFragment) {
-                    _buttonsMenu.forEach { it.setActive(false) };
-                    _buttonFiles.setActive(true);
-                }
-                else if(currentFragment is SettingsFragment) {
-                    _buttonsMenu.forEach { it.setActive(false) };
-                    _buttonSettings?.setActive(true);
-                }
-                else if(currentFragment is SearchFragment) {
-                    _buttonsMenu.forEach { it.setActive(false) };
-                    _buttonSearch?.setActive(true);
+                if (currentFragment !is HomeFragment && currentFragment !is FilesFragment) return;
+                updatingTabs = true;
+                try {
+                    if (currentFragment is HomeFragment) {
+                        _tabs.setSelectedTabIndicator(_tabIndicator);
+                        _tabs.getTabAt(currentFragment.currentTab.ordinal)?.select();
+                    } else {
+                        _tabs.selectTab(null);
+                        _tabs.setSelectedTabIndicator(_hiddenTabIndicator);
+                        for (index in 0 until _tabs.tabCount) {
+                            (_tabs.getTabAt(index)?.customView?.parent as? View)?.apply {
+                                isSelected = false;
+                                isActivated = false;
+                            }
+                        }
+                    }
+                } finally {
+                    updatingTabs = false;
                 }
             }
 
-
-
+            private fun openHomeTab(tab: TabLayout.Tab) {
+                if (updatingTabs) return;
+                val activity = StateApp.instance.activity() ?: return;
+                val home = activity.getFragment<HomeFragment>();
+                home.selectTab(HomeFragment.HomeTab.entries[tab.position]);
+                if (activity.fragCurrent !== home)
+                    activity.navigate<HomeFragment>();
+            }
 
             fun setPlayer(player: PlayerManager) {
                 _playerPeek.setPlayer(player);

@@ -14,6 +14,7 @@ import com.futo.music.R
 import com.futo.music.fragments.main.MainFragment
 import com.futo.music.fragments.main.NotificationOverlayView
 import com.futo.music.fragments.main.SettingsFragment
+import com.futo.music.states.StateApp
 import com.futo.music.states.StateAnnouncement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -100,6 +101,7 @@ class GeneralTopBarFragment : TopFragment() {
         _buttonNotifs = view.findViewById(R.id.button_notifs);
         _buttonNotifIcon = view.findViewById(R.id.button_notifs_icon);
         _buttonNotifCount = view.findViewById(R.id.button_notifs_count);
+        view.findViewById<View>(R.id.button_files).setOnClickListener { StateApp.instance.activity()?.toggleFiles(); }
         _buttonSettings = view.findViewById(R.id.button_settings);
         _buttonSettingsIcon = view.findViewById(R.id.button_settings_icon);
 

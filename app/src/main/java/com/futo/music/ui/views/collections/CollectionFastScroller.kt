@@ -53,6 +53,20 @@ class CollectionFastScroller(context: Context, attrs: AttributeSet? = null) : Vi
         }
     }
     private val layoutListener = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> refresh() }
+    private val touchListener = object : RecyclerView.OnItemTouchListener {
+        override fun onInterceptTouchEvent(rv: RecyclerView, event: MotionEvent): Boolean {
+            handleTouch(rv, event)
+            return dragging
+        }
+
+        override fun onTouchEvent(rv: RecyclerView, event: MotionEvent) {
+            handleTouch(rv, event)
+        }
+
+        override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+            if (disallowIntercept && !dragging) endDrag()
+        }
+    }
 
     init {
         alpha = 0f
@@ -63,10 +77,13 @@ class CollectionFastScroller(context: Context, attrs: AttributeSet? = null) : Vi
     }
 
     fun attach(recyclerView: RecyclerView, labelProvider: (Int) -> String) {
+        endDrag()
+        recycler?.removeOnItemTouchListener(touchListener)
         recycler?.removeOnScrollListener(scrollListener)
         recycler?.removeOnLayoutChangeListener(layoutListener)
         recycler = recyclerView
         labelAt = labelProvider
+        recyclerView.addOnItemTouchListener(touchListener)
         recyclerView.addOnScrollListener(scrollListener)
         recyclerView.addOnLayoutChangeListener(layoutListener)
     }
@@ -114,56 +131,19 @@ class CollectionFastScroller(context: Context, attrs: AttributeSet? = null) : Vi
         canvas.drawRoundRect(centerX - 3 * density, centerY - 24 * density,
             centerX + 3 * density, centerY + 24 * density, 3 * density, 3 * density, paint)
         if (!dragging) return
-        val maxWidth = (width - 48 * density).coerceAtLeast(0f)
+        val labelInset = 64 * density
+        val maxWidth = (width - labelInset - 24 * density).coerceAtLeast(0f)
         val text = android.text.TextUtils.ellipsize(label, android.text.TextPaint(textPaint),
             (maxWidth - 24 * density).coerceAtLeast(0f), android.text.TextUtils.TruncateAt.END).toString()
         val bubbleWidth = (textPaint.measureText(text) + 24 * density).coerceAtLeast(48 * density).coerceAtMost(maxWidth)
         val bubbleHeight = (textPaint.fontSpacing + 20 * density).coerceAtLeast(48 * density)
-        val left = if (rtl) 24 * density else width - 24 * density - bubbleWidth
+        val left = if (rtl) labelInset else width - labelInset - bubbleWidth
         val top = (centerY - bubbleHeight / 2).coerceIn(0f, (height - bubbleHeight).coerceAtLeast(0f))
         bubble.set(left, top, left + bubbleWidth, top + bubbleHeight)
         paint.color = 0xF2333333.toInt()
         canvas.drawRoundRect(bubble, 12 * density, 12 * density, paint)
         canvas.drawText(text, bubble.centerX() - textPaint.measureText(text) / 2,
             bubble.centerY() - (textPaint.ascent() + textPaint.descent()) / 2, textPaint)
-    }
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!isEnabled) return false
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                val atEdge = if (layoutDirection == LAYOUT_DIRECTION_RTL) event.x <= touchWidth else event.x >= width - touchWidth
-                if (!atEdge || event.y < trackTop || event.y > trackBottom) return false
-                trackingTouch = true
-                touchStartX = event.x
-                touchStartY = event.y
-                grabOffset = if (abs(event.y - thumbCenter()) <= 24 * density) event.y - thumbCenter() else 0f
-            }
-            MotionEvent.ACTION_MOVE -> {
-                if (!trackingTouch) return true
-                if (!dragging) {
-                    val dx = abs(event.x - touchStartX)
-                    val dy = abs(event.y - touchStartY)
-                    if (dx > touchSlop && dx >= dy) {
-                        endDrag()
-                        return true
-                    }
-                    if (dy <= touchSlop || dy <= dx * 1.5f) return true
-                    recycler?.stopScroll()
-                    dragging = true
-                    parent.requestDisallowInterceptTouchEvent(true)
-                }
-                dragTo(event.y)
-            }
-            MotionEvent.ACTION_UP -> {
-                val wasDragging = dragging
-                endDrag()
-                if (wasDragging) performClick()
-            }
-            MotionEvent.ACTION_POINTER_DOWN -> endDrag()
-            MotionEvent.ACTION_CANCEL -> endDrag()
-        }
-        return true
     }
 
     override fun performClick(): Boolean {
@@ -198,11 +178,60 @@ class CollectionFastScroller(context: Context, attrs: AttributeSet? = null) : Vi
         return true
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        recycler?.removeOnItemTouchListener(touchListener)
+        recycler?.addOnItemTouchListener(touchListener)
+    }
+
     override fun onDetachedFromWindow() {
+        recycler?.removeOnItemTouchListener(touchListener)
         endDrag()
         removeCallbacks(fade)
         animate().cancel()
         super.onDetachedFromWindow()
+    }
+
+    private fun handleTouch(list: RecyclerView, event: MotionEvent) {
+        if (!isEnabled) return
+        list.getLocationInWindow(recyclerLocation)
+        getLocationInWindow(ownLocation)
+        val x = event.x + recyclerLocation[0] - ownLocation[0]
+        val y = event.y + recyclerLocation[1] - ownLocation[1]
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                endDrag()
+                val atEdge = if (layoutDirection == LAYOUT_DIRECTION_RTL) x <= touchWidth else x >= width - touchWidth
+                if (!atEdge || y < trackTop || y > trackBottom) return
+                trackingTouch = true
+                touchStartX = x
+                touchStartY = y
+                grabOffset = if (abs(y - thumbCenter()) <= 24 * density) y - thumbCenter() else 0f
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!trackingTouch) return
+                if (!dragging) {
+                    val dx = abs(x - touchStartX)
+                    val dy = abs(y - touchStartY)
+                    if (dx > touchSlop && dx >= dy) {
+                        endDrag()
+                        return
+                    }
+                    if (dy <= touchSlop || dy <= dx * 1.5f) return
+                    recycler?.stopScroll()
+                    dragging = true
+                    parent.requestDisallowInterceptTouchEvent(true)
+                }
+                dragTo(y)
+            }
+            MotionEvent.ACTION_UP -> {
+                val wasDragging = dragging
+                endDrag()
+                if (wasDragging) performClick()
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> endDrag()
+            MotionEvent.ACTION_CANCEL -> endDrag()
+        }
     }
 
     private fun thumbCenter(): Float = trackTop + 24 * density + progress * (trackBottom - trackTop - 48 * density).coerceAtLeast(0f)

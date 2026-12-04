@@ -191,7 +191,7 @@ class MainActivity : AppCompatActivity() {
         Pair(PlaylistFragment::class, FragmentDefinition(null, _fragBotMenu, { _fragPlaylist })),
         Pair(SettingsFragment::class, FragmentDefinition(null, null, { _fragSettings })),
         Pair(RatingsListFragment::class, FragmentDefinition(_fragTopNavigation, _fragBotMenu, { _fragRatingsList })),
-        Pair(FilesFragment::class, FragmentDefinition(_fragTopNavigation, _fragBotMenu, { _fragFiles })),
+        Pair(FilesFragment::class, FragmentDefinition(null, _fragBotMenu, { _fragFiles })),
         Pair(BuyFragment::class, FragmentDefinition(_fragTopNavigation, _fragBotMenu, { _fragBuy }))
     );
 
@@ -916,6 +916,13 @@ class MainActivity : AppCompatActivity() {
         if(fragment is MainFragment)
             navigate(fragment, parameter, withHistory, isBack, forceReload = forceReload);
     }
+    fun toggleFiles() {
+        if (fragCurrent is FilesFragment)
+            closeSegment();
+        else
+            navigate<FilesFragment>();
+    }
+
     fun setRefresher(refresher: (()->Unit)? = null) {
         _refresher = refresher;
     }
@@ -1001,11 +1008,16 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            val lastOnQueue = _queue.lastOrNull();
-            if(lastOnQueue != null && lastOnQueue.first == segment)
-                _queue.removeLast();
-            else if (fragCurrent?.isHistory ?: false && withHistory && _queue.lastOrNull() != fragCurrent)
-                _queue.add(Pair(fragCurrent!!, _parameterCurrent));
+            val switchingTopBarPages =
+                (fragCurrent is SettingsFragment || fragCurrent is NotificationOverlayView.Frag || fragCurrent is FilesFragment) &&
+                (segment is SettingsFragment || segment is NotificationOverlayView.Frag || segment is FilesFragment);
+            if (!switchingTopBarPages) {
+                val lastOnQueue = _queue.lastOrNull();
+                if(lastOnQueue != null && lastOnQueue.first == segment)
+                    _queue.removeLast();
+                else if (fragCurrent?.isHistory ?: false && withHistory && _queue.lastOrNull() != fragCurrent)
+                    _queue.add(Pair(fragCurrent!!, _parameterCurrent));
+            }
 
             if (segment.isOverlay && !(fragCurrent?.isOverlay ?: false) && withHistory)// && fragCurrent.isHistory)
                 fragBeforeOverlay = fragCurrent;
