@@ -29,6 +29,9 @@ class PlayerManager {
     var isPlaying: Boolean = false;
     var isEnded: Boolean = false;
 
+    val isPlaybackRequested: Boolean
+        get() = player.playWhenReady &&
+            (player.playbackState == Player.STATE_BUFFERING || player.playbackState == Player.STATE_READY);
     val onPlayingChanged = Event1<Boolean>();
     val onMediaMetadataChanged = Event1<MediaMetadata>();
     val onMediaItemChanged = Event2<MediaItem?, Int>();
@@ -47,9 +50,11 @@ class PlayerManager {
             super.onIsPlayingChanged(isPlaying)
             this@PlayerManager.isPlaying = isPlaying;
             onPlayingChanged.emit(isPlaying);
-            invokeListener {
-                it.onPlayingChanged((isPlaying || player.playWhenReady) && !isEnded);
-            }
+            notifyPlayingChanged();
+        }
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            super.onPlayWhenReadyChanged(playWhenReady, reason);
+            notifyPlayingChanged();
         }
         override fun onPlaybackStateChanged(playbackState: Int) {
             super.onPlaybackStateChanged(playbackState);
@@ -66,6 +71,7 @@ class PlayerManager {
                     isEnded = true;
                 }
             }
+            notifyPlayingChanged();
         }
 
         override fun onMediaItemTransition(mediaItemOriginal: MediaItem?, reason: Int) {
@@ -116,6 +122,14 @@ class PlayerManager {
         _progressMonitor.postDelayed(progressChangedRunnable, 500);
     }
 
+    fun play() {
+        if (player.playbackState == Player.STATE_IDLE)
+            player.prepare();
+        else if (player.playbackState == Player.STATE_ENDED)
+            player.seekToDefaultPosition();
+        player.play();
+    }
+
     fun subscribe(tag: Any, listener: Listener) {
         synchronized(_listeners) {
             _listeners.put(tag, listener);
@@ -125,7 +139,7 @@ class PlayerManager {
         synchronized(_listeners) {
             _listeners.put(tag, listener);
         }
-        listener.onPlayingChanged(isPlaying);
+        listener.onPlayingChanged(isPlaybackRequested);
         listener.onMediaMetadataChanged(player, lastMediaMetadata);
         listener.onMediaItemChanged(player, lastMediaItem, -1);
         listener.onProgressChanged(player.currentPosition, player.contentDuration);
@@ -134,6 +148,10 @@ class PlayerManager {
         synchronized(_listeners) {
             _listeners.remove(tag);
         }
+    }
+
+    private fun notifyPlayingChanged() {
+        invokeListener { it.onPlayingChanged(isPlaybackRequested); };
     }
 
     private fun invokeListener(handle: (listener: Listener)->Unit) {

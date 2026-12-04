@@ -320,13 +320,13 @@ class PlaybackFragment: MainFragment() {
             _buttonPlay.setOnClickListener {
                 if(fragment._player?.isEnded ?: false) {
                     fragment._player?.player?.seekTo(0);
-                    fragment._player?.player?.play();
+                    fragment._player?.play();
                 }
                 else {
                     if (_isPlaying)
                         fragment._player?.player?.pause();
                     else
-                        fragment._player?.player?.play();
+                        fragment._player?.play();
                 }
             }
             _buttonLeft.setOnClickListener {

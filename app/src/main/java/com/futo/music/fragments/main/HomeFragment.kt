@@ -35,6 +35,7 @@ import com.futo.music.storage.db.DBAlbum
 import com.futo.music.storage.db.DBArtist
 import com.futo.music.storage.db.DBPlaylist
 import com.futo.music.storage.db.DBTrack
+import com.futo.music.ui.views.collections.isVisibleInAlbumLists
 import com.futo.music.ui.buttons.RoundButton
 import com.futo.music.ui.buttons.StandardButton
 import com.futo.music.ui.views.collections.CollectionBrowserView
@@ -260,7 +261,7 @@ class HomeFragment: MainFragment() {
             }
             gridAlbums.setButtonListener {
                 fragment._dataAlbums?.let {
-                    fragment.navigate<ContentsFragment>(ContentsFragment.Parameters(it, "Albums"));
+                    fragment.navigate<ContentsFragment>(ContentsFragment.Parameters(it.filter { album -> album.isVisibleInAlbumLists() }, "Albums"));
                 }
             }
             gridPlaylists.setButtonListener(androidx.media3.session.R.drawable.media3_icon_plus) {
@@ -460,7 +461,7 @@ class HomeFragment: MainFragment() {
                         val database = StateDatabase.instance
                         when (tab) {
                             HomeTab.Artists -> database.getArtists()
-                            HomeTab.Albums -> database.getAlbums()
+                            HomeTab.Albums -> database.getAlbums().filter { it.isVisibleInAlbumLists() }
                             HomeTab.Songs -> database.getAllTracks()
                             HomeTab.Playlists -> database.getPlaylists()
                             HomeTab.Overview -> emptyList()
@@ -576,6 +577,8 @@ class HomeFragment: MainFragment() {
                 //if(vibeWeighted != null && vibeWeighted.singles.size > 5)
                 //    playlists = listOf(vibeWeighted) + (playlists);
 
+                val displayAlbums = albums.filter { it.isVisibleInAlbumLists() };
+
                 //fragment._dataPlaylists = playlists;
                 withContext(Dispatchers.Main) {
 
@@ -620,10 +623,10 @@ class HomeFragment: MainFragment() {
                             }
                         }
                     }
-                    if(albums.isNullOrEmpty())
+                    if(displayAlbums.isEmpty())
                         gridAlbums.visibility = View.GONE;
                     else {
-                        gridAlbums.setData(albums);
+                        gridAlbums.setData(displayAlbums);
                         gridAlbums.visibility = View.VISIBLE;
                         fragment._albumStateSave?.let {
                             gridAlbums.recycler.post {

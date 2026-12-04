@@ -107,6 +107,13 @@
             app:ListButton_text="Rate" />
 
         <com.futo.music.ui.buttons.ListButton
+            android:id="@+id/button_rename_playlist"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            app:ListButton_image="@drawable/ic_edit_note"
+            app:ListButton_text="Rename Playlist" />
+
+        <com.futo.music.ui.buttons.ListButton
             android:id="@+id/button_delete"
             android:layout_width="match_parent"
             android:layout_height="60dp"

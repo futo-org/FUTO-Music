@@ -4,14 +4,21 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.lifecycle.lifecycleScope
 import com.futo.music.R
 import com.futo.music.fragments.MainFragView
 import com.futo.music.models.playable.IPlayable
 import com.futo.music.openPlayable
 import com.futo.music.settings.Settings
+import com.futo.music.states.StateDatabase
+import com.futo.music.storage.db.DBPlaylist
 import com.futo.music.ui.views.collections.CollectionBrowserView
 import com.futo.music.ui.views.general.SortDropdownType
 import com.futo.music.ui.views.topbars.NavigationTopBarView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ContentsFragment : MainFragment() {
     private var customTitle: String? = null
@@ -30,6 +37,7 @@ class ContentsFragment : MainFragment() {
 
     override fun onHide() {
         browserState = browserView?.browser?.saveBrowserState()
+        browserView?.cancelRefresh()
         browserView?.browser?.search?.closeKeyboard(activity)
         super.onHide()
     }
@@ -40,6 +48,7 @@ class ContentsFragment : MainFragment() {
 
     override fun onDestroyMainView() {
         browserState = browserView?.browser?.saveBrowserState()
+        browserView?.cancelRefresh()
         browserView = null
         super.onDestroyMainView()
     }
@@ -47,6 +56,7 @@ class ContentsFragment : MainFragment() {
     class FragView(frag: ContentsFragment, inflater: LayoutInflater) : MainFragView<ContentsFragment>(frag, inflater, R.layout.fragment_contents) {
         private val topbar: NavigationTopBarView = findViewById(R.id.topbar)
         private var alwaysOptions = false
+        private var refreshJob: Job? = null
 
         val browser: CollectionBrowserView = findViewById(R.id.collection_browser)
 
@@ -56,7 +66,13 @@ class ContentsFragment : MainFragment() {
             browser.onLongClick.subscribe { it.openPlayable(fragment, true) }
         }
 
+        fun cancelRefresh() {
+            refreshJob?.cancel()
+            refreshJob = null
+        }
+
         fun onShown(parameter: Any?, state: Bundle?) {
+            cancelRefresh()
             val parameters = when (parameter) {
                 is Parameters -> parameter
                 is List<*> -> Parameters(parameter.filterIsInstance<IPlayable>())
@@ -81,6 +97,16 @@ class ContentsFragment : MainFragment() {
             if (state != null) {
                 browser.restoreBrowserState(state)
                 browser.setData(parameters.collection)
+            }
+            if (parameters.collection.any { it is DBPlaylist }) {
+                refreshJob = fragment.lifecycleScope.launch {
+                    val refreshed = withContext(Dispatchers.IO) {
+                        parameters.collection.mapNotNull {
+                            if (it is DBPlaylist) StateDatabase.instance.getPlaylist(it.id) else it
+                        }
+                    }
+                    browser.setData(refreshed)
+                }
             }
         }
     }

@@ -19,6 +19,7 @@ import com.futo.music.UIDialogs
 import com.futo.music.audioContainerToExtension
 import com.futo.music.constructs.Event0
 import com.futo.music.fragments.main.ArtistFragment
+import com.futo.music.fragments.main.HomeFragment
 import com.futo.music.fragments.main.PlaybackFragment
 import com.futo.music.getPlayedDate
 import com.futo.music.isHidden
@@ -63,6 +64,7 @@ class PlayableOptionsView: ConstraintLayout {
     private val _buttonArtist: ListButton;
     private val _buttonRate: ListButton;
     private val _buttonShare: ListButton;
+    private val _buttonRename: ListButton;
     private val _buttonDelete: ListButton;
     private val _buttonHide: ListButton;
     private val _buttonUnhide: ListButton;
@@ -96,6 +98,7 @@ class PlayableOptionsView: ConstraintLayout {
         _buttonRate = findViewById(R.id.button_rate);
         _buttonShare = findViewById(R.id.button_share);
 
+        _buttonRename = findViewById(R.id.button_rename_playlist);
         _buttonDelete = findViewById(R.id.button_delete);
         _buttonHide = findViewById(R.id.button_hide);
         _buttonUnhide = findViewById(R.id.button_unhide);
@@ -165,6 +168,17 @@ class PlayableOptionsView: ConstraintLayout {
                 }
             }
             hide();
+        }
+        _buttonRename.onClick.subscribe {
+            val playlist = _currentPlayable as? DBPlaylist ?: return@subscribe;
+            val activity = StateApp.instance.activity() ?: return@subscribe;
+            hide();
+            UIDialogs.showRenamePlaylistDialog(activity, activity.lifecycleScope, playlist.id) { name ->
+                if (name != null) {
+                    activity.getFragment<HomeFragment>()?.clearPlaylistsCache();
+                    activity.refresh();
+                }
+            }
         }
         _buttonRate.onClick.subscribe {
             _currentPlayable?.let {
@@ -378,6 +392,7 @@ class PlayableOptionsView: ConstraintLayout {
         else
             _buttonArtist.isVisible = false;
 
+        _buttonRename.isVisible = playable is DBPlaylist;
         if(playable is DBPlaylist) {
             _buttonDelete.isVisible = true;
         }

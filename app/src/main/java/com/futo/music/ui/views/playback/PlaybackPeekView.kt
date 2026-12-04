@@ -14,16 +14,19 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import com.bumptech.glide.Glide
+import com.bumptech.glide.RequestManager
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.futo.music.R
 import com.futo.music.constructs.Event0
 import com.futo.music.constructs.Event1
-import com.futo.music.extensions.setAlbumArt
+import com.futo.music.logging.Logger
 import com.futo.music.logic.PlayerManager
 import com.futo.music.states.StateDatabase
 import com.futo.music.states.StateQueue
 import com.futo.music.ui.views.progress.ProgressBar
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -40,6 +43,11 @@ class PlaybackPeekView: ConstraintLayout {
     private val _progress: ProgressBar;
 
     private var _player: PlayerManager? = null;
+    private val _imageRequests: RequestManager;
+    private var _mediaItemCurrent: MediaItem? = null;
+    private var _mediaMetadataCurrent: MediaMetadata? = null;
+    private var _mediaUpdateJob: Job? = null;
+    private var _mediaUpdateVersion = 0L;
 
     val onClick = Event0()
 
@@ -49,6 +57,7 @@ class PlaybackPeekView: ConstraintLayout {
         _root = findViewById<ConstraintLayout>(R.id.root);
 
         _imageArt = findViewById(R.id.image_art);
+        _imageRequests = Glide.with(_imageArt);
         _textTitle = findViewById(R.id.text_title);
         _textArtist = findViewById(R.id.text_artist);
         _buttonPlay = findViewById(R.id.button_play);
@@ -67,10 +76,10 @@ class PlaybackPeekView: ConstraintLayout {
 
         _buttonPlay.setOnClickListener {
             _player?.let {
-                if(it.isPlaying)
+                if(it.isPlaybackRequested)
                     it?.player?.pause();
                 else
-                    it?.player?.play();
+                    it.play();
             }
         }
         _buttonNext.setOnClickListener {
@@ -79,73 +88,146 @@ class PlaybackPeekView: ConstraintLayout {
         _buttonClose.setOnClickListener {
             _player?.player?.stop();
             StateQueue.instance.clearQueue();
-            this@PlaybackPeekView.visibility = GONE;
+            clearCurrentMedia();
         }
     }
 
     fun setPlayer(player: PlayerManager) {
+        _player?.unsubscribe(this);
+        cancelMediaUpdate();
         _player = player;
-        player.subscribeAndInvoke(this, object: PlayerManager.Listener {
-            override fun onPlayingChanged(isPlaying: Boolean) {
-                if(isPlaying)
-                    _buttonPlay.setImageResource(R.drawable.ic_pause);
-                else
-                    _buttonPlay.setImageResource(R.drawable.ic_play);
-            }
-            override fun onMediaMetadataChanged(player: Player, mediaMetadata: MediaMetadata?) {
-                if(mediaMetadata == null || mediaMetadata.title == null) {
-                    if(player.currentMediaItem == null) {
-                        this@PlaybackPeekView.visibility = GONE;
-                        this@PlaybackPeekView._buttonNext.alpha =
-                            if (player.hasNextMediaItem()) 1f else 0.3f;
-                    }
-                    return;
+        if (isAttachedToWindow)
+            bindPlayer();
+    }
 
-                }
-                _imageArt.setAlbumArt(mediaMetadata);
-                setTrackInfo(mediaMetadata?.title?.toString() ?: "", mediaMetadata?.artist?.toString() ?: "", player.hasNextMediaItem());
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow();
+        bindPlayer();
+    }
+
+    override fun onDetachedFromWindow() {
+        _player?.unsubscribe(this);
+        cancelMediaUpdate();
+        super.onDetachedFromWindow();
+    }
+
+    private fun bindPlayer() {
+        val manager = _player ?: return;
+        val listener = object: PlayerManager.Listener {
+            override fun onPlayingChanged(isPlaying: Boolean) {
+                if (!isCurrentManager(manager)) return;
+                _buttonPlay.setImageResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play);
+            }
+
+            @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+            override fun onMediaMetadataChanged(player: Player, mediaMetadata: MediaMetadata?) {
+                if (!isCurrentManager(manager) || mediaMetadata == null) return;
+                val item = _mediaItemCurrent ?: return;
+                if (StateQueue.instance.restoreMediaItem(player.currentMediaItem)?.mediaId != item.mediaId) return;
+                val metadata = item.mediaMetadata.buildUpon().populate(mediaMetadata).apply {
+                    if (mediaMetadata.artworkData != null && mediaMetadata.artworkUri == null)
+                        setArtworkUri(null);
+                }.build();
+                if (metadata != _mediaMetadataCurrent)
+                    updateCurrentMedia(player, item, metadata);
             }
 
             override fun onMediaItemChanged(player: Player, mediaItem: MediaItem?, reason: Int) {
-                mediaItem?.mediaId?.toLongOrNull()?.let {
-                    val id = it;
-                    findViewTreeLifecycleOwner()?.lifecycleScope?.launch(Dispatchers.IO) {
-                        val track = StateDatabase.instance.getTrack(id);
-                        if(track != null) {
-                            withContext(Dispatchers.Main) {
-                                setTrackInfo(track.name, track.artistLine ?: "", player.hasNextMediaItem());
-                            }
-                        }
-                    }
-                }
-            }
-
-            fun setTrackInfo(name: String, artist: String?, hasNext: Boolean) {
-                this@PlaybackPeekView._buttonNext.alpha =
-                    if (hasNext) 1f else 0.3f;
-                _textTitle.text = name;
-                if(artist == null || artist.isBlank())
-                    _textArtist.isVisible = false;
-                else {
-                    _textArtist.text = artist
-                    _textArtist.isVisible = true;
-                }
-                this@PlaybackPeekView.visibility = VISIBLE;
+                if (isCurrentManager(manager))
+                    updateCurrentMedia(player, mediaItem, mediaItem?.mediaMetadata);
             }
 
             override fun onMediaClose() {
-                this@PlaybackPeekView.visibility = GONE;
+                if (isCurrentManager(manager))
+                    clearCurrentMedia();
             }
 
             override fun onProgressChanged(progressMs: Long, contentLengthMs: Long) {
-                if(contentLengthMs > 0) {
-                    _progress.progress = progressMs.toFloat() / contentLengthMs;
-                }
-                else {
-                    _progress.progress = 0f;
-                }
+                if (!isCurrentManager(manager)) return;
+                _progress.progress = if (contentLengthMs > 0) progressMs.toFloat() / contentLengthMs else 0f;
             }
-        })
+        };
+        manager.subscribe(this, listener);
+        val player = manager.player;
+        listener.onPlayingChanged(manager.isPlaybackRequested);
+        if (player.playbackState == Player.STATE_ENDED) {
+            clearCurrentMedia();
+            return;
+        }
+        val item = StateQueue.instance.restoreMediaItem(player.currentMediaItem);
+        updateCurrentMedia(player, item, item?.mediaMetadata);
+        listener.onMediaMetadataChanged(player, player.mediaMetadata);
+        listener.onProgressChanged(player.currentPosition, player.contentDuration);
+    }
+
+    private fun updateCurrentMedia(player: Player, mediaItem: MediaItem?, metadata: MediaMetadata?) {
+        if (mediaItem == null) {
+            clearCurrentMedia();
+            return;
+        }
+        cancelMediaUpdate();
+        val version = _mediaUpdateVersion;
+        _mediaItemCurrent = mediaItem;
+        _mediaMetadataCurrent = metadata;
+        _imageArt.setImageResource(R.drawable.unknown_music);
+        setTrackInfo(metadata?.title?.toString() ?: "", metadata?.artist?.toString(), player.hasNextMediaItem());
+        _mediaUpdateJob = findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
+            try {
+                val track = withContext(Dispatchers.IO) {
+                    mediaItem.mediaId.toLongOrNull()?.let { StateDatabase.instance.getTrack(it) };
+                };
+                if (!isCurrentUpdate(version, player)) return@launch;
+                if (track != null)
+                    setTrackInfo(track.name, track.artistLine, player.hasNextMediaItem());
+                val image = withContext(Dispatchers.IO) { track?.getImage(); };
+                if (!isCurrentUpdate(version, player)) return@launch;
+                val metadataArt: Any? = metadata?.artworkUri ?: metadata?.artworkData;
+                (image?.getGlideLoad(_imageArt) ?: _imageRequests.load(metadataArt))
+                    .placeholder(R.drawable.unknown_music)
+                    .fallback(R.drawable.unknown_music)
+                    .error(R.drawable.unknown_music)
+                    .transition(DrawableTransitionOptions.withCrossFade())
+                    .into(_imageArt);
+            }
+            catch (ex: CancellationException) {
+                throw ex;
+            }
+            catch (ex: Exception) {
+                Logger.w("PlaybackPeek", "Failed to update current track artwork: ${ex.message}");
+            }
+        };
+    }
+
+    private fun setTrackInfo(name: String, artist: String?, hasNext: Boolean) {
+        _buttonNext.alpha = if (hasNext) 1f else 0.3f;
+        _textTitle.text = name;
+        _textArtist.text = artist ?: "";
+        _textArtist.isVisible = !artist.isNullOrBlank();
+        visibility = VISIBLE;
+    }
+
+    private fun isCurrentManager(manager: PlayerManager): Boolean = isAttachedToWindow && _player === manager;
+
+    private fun isCurrentUpdate(version: Long, player: Player): Boolean =
+        version == _mediaUpdateVersion && isAttachedToWindow && _player?.player === player;
+
+    private fun cancelMediaUpdate() {
+        _mediaUpdateVersion++;
+        _mediaUpdateJob?.cancel();
+        _mediaUpdateJob = null;
+        _imageRequests.clear(_imageArt);
+    }
+
+    private fun clearCurrentMedia() {
+        cancelMediaUpdate();
+        _mediaItemCurrent = null;
+        _mediaMetadataCurrent = null;
+        _imageArt.setImageResource(R.drawable.unknown_music);
+        _textTitle.text = "";
+        _textArtist.text = "";
+        _textArtist.isVisible = false;
+        _progress.progress = 0f;
+        visibility = GONE;
     }
 
     companion object {

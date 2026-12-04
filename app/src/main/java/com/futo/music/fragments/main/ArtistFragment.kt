@@ -21,6 +21,7 @@ import com.futo.music.setHeaderScrollFade
 import com.futo.music.states.StateDatabase
 import com.futo.music.storage.db.DBArtist
 import com.futo.music.storage.db.DBTrack
+import com.futo.music.ui.views.collections.isVisibleInAlbumLists
 import com.futo.music.ui.adapters.AnyInsertedAdapterView
 import com.futo.music.ui.adapters.AnyInsertedAdapterView.Companion.asAnyWithViews
 import com.futo.music.ui.decorator.BottomSpacingDecoration
@@ -165,7 +166,7 @@ class ArtistFragment: MainFragment() {
             fragment.lifecycleScope.launch(Dispatchers.IO) {
 
                 val songs = StateDatabase.instance.getArtistTracks(artist.id);
-                val albums = StateDatabase.instance.getArtistAlbums(artist.id).sortedByDescending { it.datePlayed }
+                val albums = StateDatabase.instance.getArtistAlbums(artist.id).filter { it.isVisibleInAlbumLists() }.sortedByDescending { it.datePlayed }
 
                 withContext(Dispatchers.Main) {
                     gridAlbums.setData(albums);

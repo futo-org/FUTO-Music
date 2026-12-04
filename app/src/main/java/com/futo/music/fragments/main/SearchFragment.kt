@@ -13,6 +13,7 @@ import com.futo.music.openPlayable
 import com.futo.music.settings.Settings
 import com.futo.music.states.StateApp
 import com.futo.music.states.StateDatabase
+import com.futo.music.ui.views.collections.isVisibleInAlbumLists
 import com.futo.music.ui.views.NoResultsView
 import com.futo.music.ui.views.containers.ContentGrid
 import com.futo.music.ui.views.general.SearchBarView
@@ -102,7 +103,7 @@ class SearchFragment: MainFragment() {
                 emptyView.isVisible = false;
                 gridSearch.isVisible = true;
                 _searchJob = fragment.lifecycleScope.launch(Dispatchers.IO) {
-                    var search = StateDatabase.instance.search(str);
+                    var search = StateDatabase.instance.search(str).filter { it.isVisibleInAlbumLists() };
                     if(Settings.instance.media.filterByFiles)
                         search = search.filter { it.isInFiles() };
 

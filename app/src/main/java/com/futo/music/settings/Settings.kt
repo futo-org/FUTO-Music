@@ -173,6 +173,9 @@ class Settings : FragmentedStorageFileJson() {
         @Setting("Filter By Directories", "Filter your Home by showing only the tracks that are part of directories you add to the app", order = 10)
         public var filterByFiles = false;
 
+        @Setting("Hide Single Albums", "Hide albums containing only one track from search and album lists.", order = 11)
+        public var hideSingleAlbums = true;
+
 
 
         @Setting("Export Ratings", "Creates an export file containing your ratings, either by filename or MediaStore ID", icon = "ic_stars", order = 15)

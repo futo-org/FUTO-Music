@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.os.Parcelable
 import android.util.AttributeSet
+import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageView
@@ -37,7 +39,7 @@ class SearchBarView: ConstraintLayout {
 
         _buttonClear.setOnClickListener {
             _text.text.clear();
-            _text.clearFocus();
+            focus();
         }
 
 
@@ -57,6 +59,15 @@ class SearchBarView: ConstraintLayout {
             updateFocusBackground(focused);
             onFocusChange.emit(focused);
         });
+
+        _text.setOnEditorActionListener { _, actionId, event ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || event?.keyCode == KeyEvent.KEYCODE_ENTER) {
+                if (event == null || event.action == KeyEvent.ACTION_DOWN)
+                    onEnter.emit(getText());
+                true;
+            }
+            else false;
+        }
 
         _text.addTextChangedListener {
             if(it == null)
@@ -98,8 +109,12 @@ class SearchBarView: ConstraintLayout {
     fun focus(activity: Activity?) = focus(activity?.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager?);
     fun focus(inputManager: InputMethodManager? = null) {
         _text.requestFocus();
-        if(inputManager != null)
-            inputManager.showSoftInput(_text, InputMethodManager.SHOW_IMPLICIT);
+        _text.post {
+            if (_text.isAttachedToWindow && _text.hasFocus()) {
+                val manager = inputManager ?: context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager;
+                manager?.showSoftInput(_text, InputMethodManager.SHOW_IMPLICIT);
+            }
+        }
     }
     fun closeKeyboard(activity: Activity?) = closeKeyboard(activity?.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager?);
     fun closeKeyboard(inputManager: InputMethodManager? = null) {
