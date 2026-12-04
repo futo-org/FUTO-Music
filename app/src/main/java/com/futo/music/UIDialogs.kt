@@ -50,6 +50,7 @@ import com.futo.music.storage.db.DBTrack
 import com.futo.music.ui.adapters.AnyInsertedAdapterView.Companion.asAnyWithViews
 import com.futo.music.ui.buttons.PillButton
 import com.futo.music.ui.buttons.StandardButton
+import com.futo.music.ui.dialogs.ChangelogDialog
 import com.futo.music.ui.dialogs.ProgressDialog
 import com.futo.music.ui.viewholders.ListPlaylistToggleViewHolder
 import com.futo.music.ui.viewholders.ListPlaylistViewHolder
@@ -1192,11 +1193,12 @@ class UIDialogs {
             return dialog;
         }
 
-        fun showChangelog(context: Context, version: Int, changelog: String) {
-            UIDialogs.showDialog(context, R.mipmap.ic_launcher, "Changelog (v${version})",
-                "Below the changes added in v${version}.",
-                changelog,
-                0, UIDialogs.Action("Ok", {}, ActionStyle.PRIMARY))
+        fun showChangelog(context: Context, version: Int, changelog: String, onUpdate: (() -> Unit)? = null): AlertDialog {
+            val dialog = ChangelogDialog(context, version, changelog, onUpdate);
+            registerDialogOpened(dialog);
+            dialog.setOnDismissListener { registerDialogClosed(dialog); }
+            dialog.show();
+            return dialog;
         }
 
         fun showConfirmDialog(context: Context, icon: Int, title: String, description: String, onConfirm: ()->Unit, onDeny: (()->Unit)? = null): Dialog{

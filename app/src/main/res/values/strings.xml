@@ -72,4 +72,9 @@
         <item quantity="one">%d track</item>
         <item quantity="other">%d tracks</item>
     </plurals>
+    <string name="changelog_title">Changelog</string>
+    <string name="changelog_version">Version %1$d</string>
+    <string name="changelog_update_available">Update available</string>
+    <string name="changelog_update">Update</string>
+    <string name="changelog_empty">No changelog provided for this version.</string>
 </resources>

@@ -20,4 +20,7 @@
     <color name="gray_ac">#ACACAC</color>
     <color name="white">#FFFFFFFF</color>
     <color name="transparent">#00000000</color>
+    <color name="changelog_feature">#8DDBB2</color>
+    <color name="changelog_improve">#91BCFF</color>
+    <color name="changelog_fix">#F1C27B</color>
 </resources>

@@ -561,10 +561,7 @@ class MainActivity : AppCompatActivity() {
                             },
                             actionButton2 = if(changelog != null) "Changelog" else null,
                             action2 = if(changelog != null)  {{
-                                UIDialogs.showDialog(this@MainActivity, R.mipmap.ic_launcher, "Changelog (v${updateVersion})",
-                                    "Below the changes added in v${updateVersion}.",
-                                    changelog,
-                                    0, UIDialogs.Action("Ok", {}, ActionStyle.PRIMARY))
+                                UIDialogs.showChangelog(this@MainActivity, updateVersion, changelog);
                             }} else null);
                     }
                     else

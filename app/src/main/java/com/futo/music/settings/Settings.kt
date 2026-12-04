@@ -450,14 +450,11 @@ class Settings : FragmentedStorageFileJson() {
                 if(updateVersion != null) {
                     val changelog = act.getUpdater()?.getChangelog(updateVersion);
                     withContext(Dispatchers.Main) {
-                        UIDialogs.showDialog(act, R.drawable.ic_update, "New Version [v${updateVersion}]",
-                            "A new version of the app was found, would you like to update?",
-                            changelog, 0, UIDialogs.Action("Cancel", {}),
-                            UIDialogs.Action("Update", {
-                                act.checkForUpdate(true);
-                                UIDialogs.appToast("Update download started, you can update from the notifications when it is finished.");
-                                act.navigate<NotificationOverlayView.Frag>();
-                            }, ActionStyle.PRIMARY));
+                        UIDialogs.showChangelog(act, updateVersion, changelog ?: "") {
+                            act.checkForUpdate(true);
+                            UIDialogs.appToast("Update download started, you can update from the notifications when it is finished.");
+                            act.navigate<NotificationOverlayView.Frag>();
+                        };
                     }
                 }
                 else {
