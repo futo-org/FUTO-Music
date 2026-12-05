@@ -367,9 +367,9 @@ class PlayableOptionsView: ConstraintLayout {
         _textSubtitle.isVisible = _textSubtitle.text.isNotBlank();
         val artwork = object : IPlayable by playable {
             override fun getImage() = when (playable) {
-                is DBTrack -> StateDatabase.instance.getTrackAlbums(playable.id)
-                    .firstNotNullOfOrNull { it.getImage()?.takeUnless { image -> image.isEmpty } }
-                    ?: playable.getImage();
+                is DBTrack -> playable.getImage()?.takeUnless { it.isEmpty || it.resId == R.drawable.ic_image_broken }
+                    ?: StateDatabase.instance.getTrackAlbums(playable.id)
+                        .firstNotNullOfOrNull { it.getImage()?.takeUnless { image -> image.isEmpty } };
                 is Track -> playable.album?.getImage() ?: playable.getImage();
                 else -> playable.getImage();
             };

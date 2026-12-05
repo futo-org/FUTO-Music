@@ -192,6 +192,8 @@ interface DBTrackDao {
     fun getIdsByMSID(id: Long): DBTrackIds?;
     @Query("SELECT * FROM tracks WHERE fileName = :fileName")
     fun getByFileName(fileName: String): DBTrack?;
+    @Query("SELECT * FROM tracks WHERE fileName = :fileName")
+    fun getAllByFileName(fileName: String): List<DBTrack>;
     @Query("SELECT id FROM tracks WHERE fileName = :fileName")
     fun getIdByFileName(fileName: String): Long?;
 

@@ -61,7 +61,7 @@ class FilesFileViewHolder(val viewGroup: ViewGroup) : IFilesView {
 
         _textName.text = value.name;
         _textMetadata.text = value.path.toDisplayPath(value.name);
-        if(value.path.endsWith(".m3u"))
+        if(value.name.endsWith(".m3u", true) || value.name.endsWith(".m3u8", true))
             _imageThumbnail.setImageResource(R.drawable.ic_link);
         else
             _imageThumbnail.setImageResource(R.drawable.ic_unknown_file);

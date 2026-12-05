@@ -1,5 +1,8 @@
 package com.futo.music.activities
 
+import android.view.MotionEvent
+import com.futo.music.ui.views.playback.PlaybackSheetLayout
+import com.futo.music.ui.views.playback.PlaybackPeekView
 import android.animation.Animator
 import android.annotation.SuppressLint
 import android.content.ComponentName
@@ -121,6 +124,12 @@ import kotlin.system.measureTimeMillis
 class MainActivity : AppCompatActivity() {
 
     private lateinit var _rootView: ConstraintLayout;
+    private lateinit var _playbackSheet: PlaybackSheetLayout;
+    private var _playbackUnderlay: MainFragment? = null;
+    private var _openingPlayerFromDrag = false;
+    private var _finishingPlayerCollapse = false;
+    private var _restoringPlayerUnderlay = false;
+
     private lateinit var _fragContainerTopBar: FragmentContainerView;
     private lateinit var _fragContainerMain: FragmentContainerView;
     private lateinit var _fragContainerBotBar: FragmentContainerView;
@@ -268,6 +277,15 @@ class MainActivity : AppCompatActivity() {
         overlay_container = findViewById(R.id.overlay_container);
         _toastView = findViewById(R.id.toast_view);
         _overlayPlayable = findViewById(R.id.overlay_playable)
+
+        _playbackSheet = findViewById(R.id.playback_sheet);
+        _playbackSheet.canStartDrag = { _fragPlayer.canStartSheetDrag(it.rawX, it.rawY) };
+        _playbackSheet.onMinimized = {
+            if (fragCurrent === _fragPlayer && !supportFragmentManager.isStateSaved) {
+                _finishingPlayerCollapse = true;
+                try { closeSegment(); } finally { _finishingPlayerCollapse = false; }
+            }
+        };
 
         _backgroundTop = findViewById(R.id.image_background_top);
         _backgroundTop.post {
@@ -444,7 +462,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onPause() {
+        if (this::_playbackSheet.isInitialized) _playbackSheet.finishMotion();
+        super.onPause();
+    }
+
     override fun onDestroy() {
+        if (this::_playbackSheet.isInitialized) _playbackSheet.close();
         _backgroundsDisposed = true;
         if (this::_backgroundTop.isInitialized)
             cancelBackgroundAnimation(_backgroundTop);
@@ -913,6 +937,31 @@ class MainActivity : AppCompatActivity() {
         if(fragment is MainFragment)
             navigate(fragment, parameter, withHistory, isBack, forceReload = forceReload);
     }
+    fun dragPlayerFromMini(event: MotionEvent) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            _openingPlayerFromDrag = true;
+            try { navigate<PlaybackFragment>(); }
+            finally { _openingPlayerFromDrag = false; }
+        }
+        if (fragCurrent === _fragPlayer) _playbackSheet.dragFromMini(event);
+    }
+
+    private fun usePlaybackBackgrounds(playback: Boolean) {
+        cancelBackgroundAnimation(_backgroundTop);
+        cancelBackgroundAnimation(_backgroundBottom);
+        _backgroundTop = findViewById(if (playback) R.id.playback_background_top else R.id.image_background_top);
+        _backgroundBottom = findViewById(if (playback) R.id.playback_background_bottom else R.id.image_background_bottom);
+        _backgroundTop.pivotY = 0f;
+        _backgroundBottom.pivotY = _backgroundBottom.height.toFloat();
+    }
+
+    private fun setPlayerUnderlayAccessible(accessible: Boolean) {
+        val importance = if (accessible) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS;
+        _fragContainerMain.importantForAccessibility = importance;
+        _fragContainerTopBar.importantForAccessibility = importance;
+        _fragContainerBotBar.importantForAccessibility = importance;
+    }
+
     fun toggleFiles() {
         if (fragCurrent is FilesFragment)
             closeSegment();
@@ -932,83 +981,115 @@ class MainActivity : AppCompatActivity() {
     fun navigate(segment: MainFragment, parameter: Any? = null, withHistory: Boolean = true, isBack: Boolean = false, forceReload: Boolean = false, refresher: (()->Unit)? = null) {
         //Logger.i(TAG, "Navigate to $segment (parameter=$parameter, withHistory=$withHistory, isBack=$isBack)")
 
+        if (segment === _fragPlayer && fragCurrent !== _fragPlayer && isBack) {
+            val returnPage = _queue.lastOrNull();
+            if (returnPage != null && returnPage.first !== fragCurrent && returnPage.first !== _fragPlayer) {
+                _restoringPlayerUnderlay = true;
+                try { navigate(returnPage.first, returnPage.second, false, true); }
+                finally { _restoringPlayerUnderlay = false; }
+            }
+        }
         if (segment != fragCurrent || forceReload) {
+            val openingPlayer = segment === _fragPlayer;
+            val visiblePrevious = if (fragCurrent === _fragPlayer) _playbackUnderlay else fragCurrent;
             fragCurrent?.onHide();
+            if (openingPlayer) {
+                _playbackUnderlay = visiblePrevious;
+                usePlaybackBackgrounds(true);
+            } else if (fragCurrent === _fragPlayer) {
+                _playbackSheet.close();
+                usePlaybackBackgrounds(false);
+                setPlayerUnderlayAccessible(true);
+                _playbackUnderlay = null;
+            }
+            if (openingPlayer || segment !== visiblePrevious) {
+                setBackgroundTopColor(Color.BLACK, 0f);
+                setBackgroundBottomColor(Color.BLACK, 0f);
+            }
 
-            setBackgroundTopColor(Color.BLACK, 0f);
-            setBackgroundBottomColor(Color.BLACK, 0f);
+            if (openingPlayer) {
+                supportFragmentManager.beginTransaction()
+                    .replace(R.id.fragment_player_sheet, segment)
+                    .commitNow();
+                setPlayerUnderlayAccessible(false);
+                _playbackSheet.open(_fragBotMenu.view?.findViewById<PlaybackPeekView>(R.id.player_peek), _openingPlayerFromDrag);
+            } else {
+                if (segment.isMainView) {
+                    var transaction = supportFragmentManager.beginTransaction();
+                    if (segment.topBar != null) {
+                        if (segment.topBar != visiblePrevious?.topBar) {
+                            transaction = transaction
+                                .show(segment.topBar as Fragment)
+                                .replace(R.id.fragment_top_bar, segment.topBar as Fragment);
+                            visiblePrevious?.topBar?.onHide();
+                        }
+                    } else if (visiblePrevious?.topBar != null)
+                        transaction.hide(visiblePrevious?.topBar as Fragment);
 
-            if (segment.isMainView) {
-                var transaction = supportFragmentManager.beginTransaction();
-                if (segment.topBar != null) {
-                    if (segment.topBar != fragCurrent?.topBar) {
-                        transaction = transaction
-                            .show(segment.topBar as Fragment)
-                            .replace(R.id.fragment_top_bar, segment.topBar as Fragment);
-                        fragCurrent?.topBar?.onHide();
+                    segment.topBar?.let {
+                        it.onShowFragment(segment);
                     }
-                } else if (fragCurrent?.topBar != null)
-                    transaction.hide(fragCurrent?.topBar as Fragment);
 
-                segment.topBar?.let {
-                    it.onShowFragment(segment);
-                }
+                    val definitionOld = fragmentsMain.values.find { it.get() == visiblePrevious };
+                    val definitionNew = fragmentsMain.values.find { it.get() == segment };
+                    //if(definitionOld?.animExit != null || definitionNew?.animEnter != null)
+                     transaction = transaction.setCustomAnimations(R.anim.fade_in, R.anim.fade_out);
 
-                val definitionOld = fragmentsMain.values.find { it.get() == fragCurrent };
-                val definitionNew = fragmentsMain.values.find { it.get() == segment };
-                //if(definitionOld?.animExit != null || definitionNew?.animEnter != null)
-                 transaction = transaction.setCustomAnimations(R.anim.fade_in, R.anim.fade_out);
+                    if (segment !== visiblePrevious || forceReload)
+                        transaction = transaction.replace(R.id.fragment_main, segment);
+                    if (_fragPlayer.isAdded)
+                        transaction = transaction.remove(_fragPlayer);
 
-                transaction = transaction.replace(R.id.fragment_main, segment);
-
-                if(!segment.hasBottomBar) {
-                    if(fragCurrent?.hasBottomBar ?: false)
-                        transaction = transaction.hide(_fragBotMenu);
-                }
-                else {
-                    if(fragCurrent?.hasBottomBar ?: false) {
-                        if(fragCurrent!!.botBar == null)
-                            throw NullPointerException("Missing Botbar definition despite it being enabled for this view..");
-                        transaction = transaction
-                            .hide(fragCurrent!!.botBar!!)
-                            .show(segment.botBar!!)
-                            .replace(R.id.fragment_bottom_bar, segment.botBar!!);
-                    }
-                    else if(segment.botBar != fragCurrent?.botBar)
-                        transaction = transaction
-                            .show(segment.botBar!!)
-                            .replace(R.id.fragment_bottom_bar, segment.botBar!!)
-                }
-                transaction.commitNow();
-
-                if(isConnectedTop != definitionNew?.connectTop) {
-                    isConnectedTop = !isConnectedTop;
-                    if(isConnectedTop) {
-                        val constraintSet = ConstraintSet();
-                        constraintSet.clone(_rootView);
-                        constraintSet.connect(R.id.fragment_main, ConstraintSet.TOP, ConstraintSet.PARENT_ID,ConstraintSet.TOP, 0);
-                        constraintSet.applyTo(_rootView);
+                    if(!segment.hasBottomBar) {
+                        if(visiblePrevious?.hasBottomBar ?: false)
+                            transaction = transaction.hide(_fragBotMenu);
                     }
                     else {
-                        val constraintSet = ConstraintSet();
-                        constraintSet.clone(_rootView);
-                        constraintSet.connect(R.id.fragment_main, ConstraintSet.TOP, R.id.fragment_top_bar,ConstraintSet.BOTTOM, 0);
-                        constraintSet.applyTo(_rootView);
+                        if(visiblePrevious?.hasBottomBar ?: false) {
+                            if(visiblePrevious!!.botBar == null)
+                                throw NullPointerException("Missing Botbar definition despite it being enabled for this view..");
+                            transaction = transaction
+                                .hide(visiblePrevious!!.botBar!!)
+                                .show(segment.botBar!!)
+                                .replace(R.id.fragment_bottom_bar, segment.botBar!!);
+                        }
+                        else if(segment.botBar != visiblePrevious?.botBar)
+                            transaction = transaction
+                                .show(segment.botBar!!)
+                                .replace(R.id.fragment_bottom_bar, segment.botBar!!)
+                    }
+                    transaction.commitNow();
+
+                    if(isConnectedTop != definitionNew?.connectTop) {
+                        isConnectedTop = !isConnectedTop;
+                        if(isConnectedTop) {
+                            val constraintSet = ConstraintSet();
+                            constraintSet.clone(_rootView);
+                            constraintSet.connect(R.id.fragment_main, ConstraintSet.TOP, ConstraintSet.PARENT_ID,ConstraintSet.TOP, 0);
+                            constraintSet.applyTo(_rootView);
+                        }
+                        else {
+                            val constraintSet = ConstraintSet();
+                            constraintSet.clone(_rootView);
+                            constraintSet.connect(R.id.fragment_main, ConstraintSet.TOP, R.id.fragment_top_bar,ConstraintSet.BOTTOM, 0);
+                            constraintSet.applyTo(_rootView);
+                        }
+                    }
+                } else {
+
+                    if (!segment.hasBottomBar) {
+                        supportFragmentManager.beginTransaction()
+                            .hide(_fragBotMenu)
+                            .commitNow();
                     }
                 }
-            } else {
 
-                if (!segment.hasBottomBar) {
-                    supportFragmentManager.beginTransaction()
-                        .hide(_fragBotMenu)
-                        .commitNow();
-                }
             }
 
             val switchingTopBarPages =
                 (fragCurrent is SettingsFragment || fragCurrent is NotificationOverlayView.Frag || fragCurrent is FilesFragment) &&
                 (segment is SettingsFragment || segment is NotificationOverlayView.Frag || segment is FilesFragment);
-            if (!switchingTopBarPages) {
+            if (!switchingTopBarPages && !_restoringPlayerUnderlay) {
                 val lastOnQueue = _queue.lastOrNull();
                 if(lastOnQueue != null && lastOnQueue.first == segment)
                     _queue.removeLast();
@@ -1034,6 +1115,14 @@ class MainActivity : AppCompatActivity() {
      * If called with a non-null fragment, it will only close if the current fragment is the provided one
      */
     fun closeSegment(fragment: MainFragment? = null) {
+        if (fragCurrent === _fragPlayer && !_finishingPlayerCollapse) {
+            _playbackSheet.minimize();
+            return;
+        }
+        if (fragCurrent === _fragPlayer && _queue.isEmpty()) {
+            navigate(_playbackUnderlay ?: _fragHome, null, false, true);
+            return;
+        }
         if ((fragment?.isOverlay ?: false) && fragBeforeOverlay != null) {
             navigate(fragBeforeOverlay!!, null, false, true);
         } else {

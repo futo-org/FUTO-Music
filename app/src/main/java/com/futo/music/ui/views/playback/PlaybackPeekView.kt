@@ -1,5 +1,9 @@
 package com.futo.music.ui.views.playback
 
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.graphics.Rect
+import kotlin.math.abs
 import android.content.Context
 import android.graphics.Color
 import android.util.AttributeSet
@@ -49,6 +53,13 @@ class PlaybackPeekView: ConstraintLayout {
     private var _mediaUpdateJob: Job? = null;
     private var _mediaUpdateVersion = 0L;
 
+    private var expandDown: MotionEvent? = null;
+    private var expandDragging = false;
+    private var expandHorizontal = false;
+    private val expandSlop = ViewConfiguration.get(context).scaledTouchSlop;
+
+    var onExpandDrag: ((MotionEvent) -> Unit)? = null;
+
     val onClick = Event0()
 
 
@@ -92,6 +103,51 @@ class PlaybackPeekView: ConstraintLayout {
         }
     }
 
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                resetExpandGesture();
+                val controls = Rect();
+                findViewById<android.view.View>(R.id.container_buttons).getGlobalVisibleRect(controls);
+                if (onExpandDrag != null && !controls.contains(event.rawX.toInt(), event.rawY.toInt()))
+                    expandDown = MotionEvent.obtain(event);
+            }
+            MotionEvent.ACTION_MOVE -> if (startExpandDrag(event)) return true;
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> resetExpandGesture();
+        }
+        return super.onInterceptTouchEvent(event);
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_MOVE && !expandDragging) startExpandDrag(event);
+        if (!expandDragging) return super.onTouchEvent(event);
+        onExpandDrag?.invoke(event);
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN)
+            resetExpandGesture();
+        return true;
+    }
+
+    private fun startExpandDrag(event: MotionEvent): Boolean {
+        val down = expandDown ?: return false;
+        val dx = event.rawX - down.rawX;
+        val dy = event.rawY - down.rawY;
+        if (abs(dx) > expandSlop && abs(dx) > abs(dy)) expandHorizontal = true;
+        if (!expandHorizontal && dy < -expandSlop && abs(dy) > abs(dx) * 1.3f) {
+            expandDragging = true;
+            parent?.requestDisallowInterceptTouchEvent(true);
+            onExpandDrag?.invoke(down);
+            return true;
+        }
+        return false;
+    }
+
+    private fun resetExpandGesture() {
+        expandDown?.recycle();
+        expandDown = null;
+        expandDragging = false;
+        expandHorizontal = false;
+    }
+
     fun setPlayer(player: PlayerManager) {
         _player?.unsubscribe(this);
         cancelMediaUpdate();
@@ -106,6 +162,7 @@ class PlaybackPeekView: ConstraintLayout {
     }
 
     override fun onDetachedFromWindow() {
+        resetExpandGesture();
         _player?.unsubscribe(this);
         cancelMediaUpdate();
         super.onDetachedFromWindow();

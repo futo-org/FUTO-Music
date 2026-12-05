@@ -62,6 +62,40 @@
         android:elevation="10dp" />
 
 
+    <com.futo.music.ui.views.playback.PlaybackSheetLayout
+        android:id="@+id/playback_sheet"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:elevation="12dp"
+        android:visibility="gone">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <ImageView
+                android:id="@+id/playback_background_top"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:scaleType="fitXY"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintHeight_percent="0.5" />
+
+            <ImageView
+                android:id="@+id/playback_background_bottom"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:scaleType="fitXY"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintHeight_percent="0.5" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <androidx.fragment.app.FragmentContainerView
+            android:id="@+id/fragment_player_sheet"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </com.futo.music.ui.views.playback.PlaybackSheetLayout>
+
     <FrameLayout
         android:id="@+id/fragment_overlay_container"
         android:layout_width="match_parent"

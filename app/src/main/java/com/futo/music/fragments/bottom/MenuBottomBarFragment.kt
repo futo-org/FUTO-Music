@@ -139,6 +139,7 @@ class MenuBottomBarFragment : BotFragment() {
                 imageProgress = findViewById(R.id.progress_image);
 
                 _playerPeek = findViewById(R.id.player_peek);
+                _playerPeek.onExpandDrag = { (fragment.activity as? com.futo.music.activities.MainActivity)?.dragPlayerFromMini(it); };
                 _progress = findViewById(R.id.progress);
                 _progress.inactiveColor = Color.TRANSPARENT;
 

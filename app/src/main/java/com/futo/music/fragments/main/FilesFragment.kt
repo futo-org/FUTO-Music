@@ -1,5 +1,7 @@
 package com.futo.music.fragments.main
 
+import android.content.ContentUris
+import android.provider.MediaStore
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
@@ -47,6 +49,7 @@ import com.futo.music.ui.viewholders.FilesFileViewHolder
 import com.futo.music.ui.views.NoResultsView
 import com.futo.music.withSettings
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -403,39 +406,8 @@ class FilesFragment: MainFragment() {
                 } else if (item is DocumentFileItem) {
                     if (item.track != null) {
                         item.track!!.openPlayable(fragment);
-                    } else if (item.path.toString().endsWith(".m3u")) {
-                        try {
-                            fragment.lifecycleScope.launch(Dispatchers.IO) {
-                                val m3u = M3UPlaylist.parse(item.docFile.readAsText(context) ?: return@launch, item.uri) ?: return@launch;
-                                val requiredDirs = m3u.getRequiredSubFolders();
-                                val currentMusic = getCurrentMusic();
-                                val otherMusic = getSubDirectories(requiredDirs).flatMap { files ->
-                                    val relevantFiles = files.value.filter { fileItem ->  m3u.items.any { Uri.parse(it.path).lastPathSegment == fileItem.name } };
-                                    val tracks = relevantFiles.mapNotNull {
-                                        if(it is DocumentFileItem) {
-                                            val track = StateDatabase.instance.getTrackByFileName(it.name);
-                                            if(track != null)
-                                                return@mapNotNull track;
-                                            else null;
-                                        }
-                                        else null;
-                                    }
-                                    return@flatMap tracks;
-                                }
-                                val tracks = m3u.items.mapNotNull { item -> currentMusic.find { it.fileName == item.path } ?: otherMusic.find { it.fileName == Uri.parse(item.path).lastPathSegment} };
-
-                                withContext(Dispatchers.Main) {
-                                    if (tracks.isEmpty())
-                                        UIDialogs.appToast("No compatible tracks in playlist.\nOnly relative audio files in sub directories allowed.");
-                                    else {
-                                        val vibe = Vibe("M3U: ${m3u.name}", ImageVariable.fromResource(R.drawable.ic_link), listOf(), listOf(), tracks);
-                                        vibe.openPlayable(fragment);
-                                    }
-                                }
-                            }
-                        } catch (ex: Throwable) {
-                            UIDialogs.appToast("Could not parse ${item.name}\n" + ex.message);
-                        }
+                    } else if (item.name.endsWith(".m3u", true) || item.name.endsWith(".m3u8", true)) {
+                        openPlaylist(item);
                     }
                 } else {
                     UIDialogs.appToast("Not implemented yet");
@@ -449,6 +421,57 @@ class FilesFragment: MainFragment() {
                 }
             }
         }
+        private fun findPlaylistTrack(file: DocumentFileItem): DBTrack? {
+            val candidates = StateDatabase.instance.db.tracksDao().getAllByFileName(file.name);
+            candidates.firstOrNull { it.contentUrl == file.uri.toString() }?.let { return it; };
+            if (file.uri.authority == "com.android.externalstorage.documents" || file.uri.authority == "com.android.providers.media.documents") {
+                val mediaUri = MediaStore.getMediaUri(context, file.uri);
+                if (mediaUri != null) {
+                    val mediaId = ContentUris.parseId(mediaUri);
+                    candidates.firstOrNull { it.mediaStoreId == mediaId }?.let { return it; };
+                }
+            }
+            return candidates.singleOrNull();
+        }
+
+        private fun openPlaylist(item: DocumentFileItem) {
+            fragment.lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    val m3u = M3UPlaylist.parse(item.docFile.readAsText(context) ?: return@launch, item.uri) ?: return@launch;
+                    val requiredDirs = m3u.getRequiredSubFolders();
+                    val requiredPaths = m3u.items.mapNotNull { it.relativePath }.toSet();
+                    val directories = getSubDirectories(requiredDirs).toMutableMap();
+                    directories[""] = stack.lastOrNull()?.second ?: emptyList();
+                    val musicByPath = mutableMapOf<String, DBTrack>();
+                    for ((directory, files) in directories) {
+                        for (file in files.filterIsInstance<DocumentFileItem>()) {
+                            val relativePath = if (directory.isEmpty()) file.name else "$directory/${file.name}";
+                            if (relativePath !in requiredPaths) continue;
+                            val track = findPlaylistTrack(file);
+                            if (track != null) musicByPath[relativePath] = track;
+                        }
+                    }
+                    val tracks = m3u.items.mapNotNull { musicByPath[it.relativePath] };
+
+                    withContext(Dispatchers.Main) {
+                        if (tracks.isEmpty())
+                            UIDialogs.appToast("No compatible tracks in playlist.\nOnly relative audio files in sub directories allowed.");
+                        else {
+                            val vibe = Vibe("M3U: ${m3u.name}", ImageVariable.fromResource(R.drawable.ic_link), listOf(), listOf(), tracks);
+                            vibe.openPlayable(fragment);
+                        }
+                    }
+                } catch (ex: CancellationException) {
+                    throw ex;
+                } catch (ex: Exception) {
+                    Logger.e("FilesFragment", "Could not open playlist ${item.name}", ex);
+                    withContext(Dispatchers.Main) {
+                        UIDialogs.appToast("Could not parse ${item.name}\n${ex.message}");
+                    }
+                }
+            }
+        }
+
         fun back() {
             val last = stack.lastOrNull();
             if(last != null)

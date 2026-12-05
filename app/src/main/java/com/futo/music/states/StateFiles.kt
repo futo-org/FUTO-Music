@@ -234,7 +234,7 @@ class StateFiles {
                 continue;
             if(file.mimeType.startsWith("image/"))
                 images.add(Pair(file.path.toString().toFileNameWithoutExtension(), file));
-            else if(file.name.endsWith(".m3u"))
+            else if(file.name.endsWith(".m3u", true) || file.name.endsWith(".m3u8", true))
                 dir.playlists.add(DirectoryScanPlaylist(file.docFile));
             else if(file.mimeType.startsWith("audio/")) {
                 hasMusic = true;

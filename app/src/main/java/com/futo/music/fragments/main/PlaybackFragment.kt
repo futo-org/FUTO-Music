@@ -84,6 +84,8 @@ class PlaybackFragment: MainFragment() {
         _view?.onPlayerAvailable(player);
     }
 
+    fun canStartSheetDrag(rawX: Float, rawY: Float): Boolean = _view?.canStartSheetDrag(rawX, rawY) == true;
+
     override fun onBackPressed(): Boolean {
         return _view?.onBackPressed() ?: false;
     }
@@ -401,11 +403,6 @@ class PlaybackFragment: MainFragment() {
                 else UIDialogs.appToast("No current track set?");
             }
             _imageArt.setOnTouchListener(object: OnSwipeTouchListener(context) {
-                override fun onSwipeBottom() {
-                    super.onSwipeBottom();
-                    fragment.closeSegment();
-                }
-
                 override fun onSwipeRight() {
                     super.onSwipeRight();
                     if(fragment._player?.player?.hasPreviousMediaItem() ?: false) {
@@ -464,6 +461,14 @@ class PlaybackFragment: MainFragment() {
             }
         }
 
+
+        fun canStartSheetDrag(rawX: Float, rawY: Float): Boolean {
+            if (_isQueueVisible || _isPlayingVisible) return false;
+            val hit = Rect();
+            return listOf(_viewControls, _buttonsRating).none {
+                it.getGlobalVisibleRect(hit) && hit.contains(rawX.toInt(), rawY.toInt());
+            };
+        }
 
         fun onBackPressed(): Boolean {
             if(_isQueueVisible)
