@@ -1,5 +1,6 @@
 package com.futo.music.fragments.main
 
+import com.futo.music.navigatePlayback
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -108,12 +109,12 @@ class ArtistFragment: MainFragment() {
 
             header.onPlayAll.subscribe {
                 artistCurrent?.let {
-                    fragment.navigate<PlaybackFragment>(it);
+                    fragment.navigatePlayback(it);
                 }
             }
             header.onShuffleAll.subscribe {
                 artistCurrent?.let {
-                    fragment.navigate<PlaybackFragment>(it.withSettings(PlaySettings(shuffle = true)));
+                    fragment.navigatePlayback(it.withSettings(PlaySettings(shuffle = true)));
                 }
             }
 

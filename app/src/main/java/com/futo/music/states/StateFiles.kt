@@ -1,5 +1,6 @@
 package com.futo.music.states
 
+import com.futo.music.images.ArtworkCache
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
@@ -168,6 +169,7 @@ class StateFiles {
                     Logger.e(TAG, "Playlist parse error: " + ex.message, ex);
                 }
             }
+            ArtworkCache.instance.invalidate();
             announcement.setProgress(1.0, "Done!");
             updateFileAccessIds();
 

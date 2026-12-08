@@ -637,14 +637,24 @@ class UIDialogs {
                 }
             }
         }
-        fun showCreatePlaylistDialog(context: Context, scope: CoroutineScope, onResult: (Long?)->Unit) {
+        fun showCreatePlaylistDialog(context: Context, scope: CoroutineScope, tracks: List<DBTrack> = emptyList(), onResult: (Long?)->Unit) {
             showPlaylistNameDialog(context, scope, null) { name ->
                 if (name == null)
                     onResult(null);
                 else
                     scope.launch(Dispatchers.IO) {
-                        val id = StateDatabase.instance.createPlaylist(name);
-                        withContext(Dispatchers.Main) { onResult(id); }
+                        try {
+                            val id = StateDatabase.instance.createPlaylist(name, tracks);
+                            withContext(Dispatchers.Main) { onResult(id); }
+                        } catch (ex: kotlinx.coroutines.CancellationException) {
+                            throw ex;
+                        } catch (ex: Exception) {
+                            Logger.e("UIDialogs", "Could not create playlist", ex);
+                            withContext(Dispatchers.Main) {
+                                appToast(context.getString(R.string.playlist_create_failed));
+                                onResult(null);
+                            }
+                        }
                     };
             }
         }

@@ -1,5 +1,6 @@
 package com.futo.music.ui.views.grid
 
+import com.futo.music.images.loadArtwork
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -96,7 +97,7 @@ class ContentPlaylistGridView(viewGroup: ViewGroup) : IContentGridView {
                     val thumb = imageThumbnailGrid[i];
                     val img = imgs[i];
                     Glide.with(thumb)
-                        .load(img)
+                        .loadArtwork(img)
                         .fallback(R.drawable.unknown_music)
                         .into(thumb)
                 }

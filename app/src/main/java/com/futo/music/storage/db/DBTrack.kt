@@ -1,9 +1,6 @@
 package com.futo.music.storage.db
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import androidx.media3.common.MediaItem
@@ -27,9 +24,9 @@ import com.futo.music.models.playable.IPlayable
 import com.futo.music.models.playable.IPlayableTrack
 import com.futo.music.models.playable.PlayableType
 import com.futo.music.models.playable.Track
+import com.futo.music.images.ArtworkCache
 import com.futo.music.settings.Settings
 import com.futo.music.states.DBPlayableType
-import com.futo.music.states.StateApp
 import com.futo.music.states.StateDatabase
 import com.futo.music.toSafeFileName
 import java.io.InputStream
@@ -93,20 +90,15 @@ class DBTrack(
     }
 
 
-    override fun getImage(): ImageVariable? {
-        try {
-            if (!Settings.instance.media.loadTrackArt) return null;
-            val context = StateApp.instance.activity() ?: return null;
-            return MediaMetadataRetriever().use { retriever ->
-                retriever.setDataSource(context, Uri.parse(contentUrl));
-                retriever.embeddedPicture?.let {
-                    BitmapFactory.decodeByteArray(it, 0, it.size)?.let(ImageVariable::fromBitmap);
-                }
-            };
-        }
-        catch(ex: Throwable) {
+    override fun getImage(): ImageVariable? = getImage(false);
+
+    fun getImage(forPlayback: Boolean): ImageVariable? {
+        if (!Settings.instance.media.loadTrackArt || contentUrl == null) return null;
+        return try {
+            ArtworkCache.instance.embeddedSource(contentUrl, forPlayback)?.let(ImageVariable::fromArtwork);
+        } catch (ex: Exception) {
             Logger.e("DBTrack", "Could not get track art for [${name}]: ${ex.message}", ex);
-            return ImageVariable.fromResource(R.drawable.ic_image_broken)
+            ImageVariable.fromResource(R.drawable.ic_image_broken);
         }
     }
 

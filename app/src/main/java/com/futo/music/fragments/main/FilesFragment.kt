@@ -1,5 +1,6 @@
 package com.futo.music.fragments.main
 
+import com.futo.music.navigatePlayback
 import android.content.ContentUris
 import android.provider.MediaStore
 import android.content.Intent
@@ -163,7 +164,7 @@ class FilesFragment: MainFragment() {
                         return@subscribe;
                     val allMusic = current?.second?.filter { it is DocumentFileItem && it.track != null }?.map { (it as DocumentFileItem).track!! } ?: return@subscribe;
                     val vibe = Vibe("Folder: " + current.first!!.name, ImageVariable.fromResource(0), listOf(), listOf(), allMusic);
-                    fragment.navigate<PlaybackFragment>(vibe);
+                    fragment.navigatePlayback(vibe);
                 }
                 buttonShuffle.onClick.subscribe {
                     val current = stack.lastOrNull() ?: return@subscribe;
@@ -171,7 +172,7 @@ class FilesFragment: MainFragment() {
                         return@subscribe;
                     val allMusic = current?.second?.filter { it is DocumentFileItem && it.track != null }?.map { (it as DocumentFileItem).track!! } ?: return@subscribe;
                     val vibe = Vibe("Folder: " + current.first!!.name, ImageVariable.fromResource(0), listOf(), listOf(), allMusic);
-                    fragment.navigate<PlaybackFragment>(vibe.withSettings(PlaySettings(shuffle = true)))
+                    fragment.navigatePlayback(vibe.withSettings(PlaySettings(shuffle = true)))
                 }
 
                 this.addView(buttonPlayAll);

@@ -1,5 +1,6 @@
 package com.futo.music.fragments.main
 
+import com.futo.music.navigatePlayback
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -101,12 +102,12 @@ class PlaylistFragment: MainFragment() {
 
             header.onPlayAll.subscribe {
                 playlistCurrent?.let {
-                    fragment.navigate<PlaybackFragment>(it)
+                    fragment.navigatePlayback(it)
                 }
             }
             header.onShuffleAll.subscribe {
                 playlistCurrent?.let {
-                    fragment.navigate<PlaybackFragment>(it.withSettings(PlaySettings(shuffle = true)))
+                    fragment.navigatePlayback(it.withSettings(PlaySettings(shuffle = true)))
                 }
             }
 
@@ -236,6 +237,13 @@ class PlaylistFragment: MainFragment() {
                 val songs = StateDatabase.instance.getPlaylistTracks(playlist.id);
 
                 withContext(Dispatchers.Main) {
+                    if (playlistCurrent?.id != playlist.id || StateApp.instance.activity()?.fragCurrent !== fragment)
+                        return@withContext;
+                    if (songs.isEmpty()) {
+                        UIDialogs.appToast(context.getString(R.string.playlist_empty));
+                        fragment.closeSegment();
+                        return@withContext;
+                    }
                     //_adapter.setData(songs)
                     trackList.setTracks(ArrayList(songs), header.search.getText().isBlank());
                     _adapterDataset = songs

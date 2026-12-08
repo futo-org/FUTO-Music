@@ -113,15 +113,22 @@ class StateQueue {
             return _queue.toList();
         }
     }
-    private fun setQueueState(items: List<IPlayableTrack>, playable: IPlayable?) {
+    private fun setQueueState(items: List<IPlayableTrack>, playable: IPlayable?, reasons: List<String?>?) {
         synchronized(_queue) {
             _queue.clear();
             _queue.addAll(items);
+            _reasons = reasons;
             _lastSetQueuePlayable = playable;
         }
     }
     fun setQueue(context: Context, playable: IPlayable, cb: ((List<IPlayableTrack>)->Unit)? = null, index: Int = -1) {
         StateApp.instance.scopeOrNull?.launch(Dispatchers.IO) {
+            val items = playable.getTracks(context);
+            if (items.isEmpty()) {
+                cb?.invoke(items);
+                return@launch;
+            }
+
             if(playable is DBAlbum)
                 StateDatabase.instance.setPlayedAlbum(playable.id);
             else if(playable is DBArtist)
@@ -134,8 +141,6 @@ class StateQueue {
             val reasons = if(playable is Vibe)
                 playable.recomReasons
             else null;
-
-            val items = playable.getTracks(context);
 
             setPersistentQueue(playable, items)
 
@@ -186,36 +191,50 @@ class StateQueue {
         onQueueChanged.emit(listOf());
     }
 
-    fun removeQueueItem(item: IPlayableTrack) {
-        val player = _player?: return;
+    fun removeQueueItem(item: IPlayableTrack) = removeQueueItem(getQueue().indexOf(item));
 
+    fun removeQueueItem(index: Int) {
+        val player = _player?.player ?: return;
         val currentQueue = getQueue().toMutableList();
-        val index = currentQueue.indexOf(item);
-        if(index < 0)
-            return;
+        if (index !in currentQueue.indices || index >= player.mediaItemCount) return;
+        val reasons = _reasons?.let { existing -> currentQueue.indices.map { existing.getOrNull(it) }.toMutableList(); };
         currentQueue.removeAt(index);
-        setQueueState(currentQueue, _lastSetQueuePlayable);
-        player.player.removeMediaItem(index);
+        reasons?.removeAt(index);
+        setQueueState(currentQueue, _lastSetQueuePlayable, reasons);
+        player.removeMediaItem(index);
+        persistEditedQueue(currentQueue);
+        onQueueChanged.emit(currentQueue);
     }
 
-    fun setQueueCurrent(track: IPlayableTrack){
-        val player = _player?: return;
-
-        val currentQueue = getQueue();
-        val index = currentQueue.indexOf(track);
-        if(index < 0)
-            return;
-
-        player.player.seekTo(index, 0);
+    fun moveQueueItem(from: Int, to: Int) {
+        val player = _player?.player ?: return;
+        val currentQueue = getQueue().toMutableList();
+        if (from !in currentQueue.indices || to !in currentQueue.indices ||
+            from >= player.mediaItemCount || to >= player.mediaItemCount || from == to) return;
+        val reasons = _reasons?.let { existing -> currentQueue.indices.map { existing.getOrNull(it) }.toMutableList(); };
+        currentQueue.add(to, currentQueue.removeAt(from));
+        reasons?.add(to, reasons.removeAt(from));
+        setQueueState(currentQueue, _lastSetQueuePlayable, reasons);
+        player.moveMediaItem(from, to);
+        persistEditedQueue(currentQueue);
+        onQueueChanged.emit(currentQueue);
     }
 
-    fun getCurrentTrack(): IPlayableTrack? {
-        val currentIndex = _player?.player?.currentMediaItemIndex ?: return null;
-        val currentQueue = getQueue();
-        if(currentIndex < 0 || currentQueue.size <= currentIndex)
-            return null;
-        return currentQueue[currentIndex];
+    private fun persistEditedQueue(queue: List<IPlayableTrack>) {
+        if (queue.isEmpty()) clearPersistentQueue();
+        else _lastSetQueuePlayable?.let { setPersistentQueue(it, queue); };
     }
+
+    fun setQueueCurrent(track: IPlayableTrack) = setQueueCurrent(getQueue().indexOf(track));
+
+    fun setQueueCurrent(index: Int) {
+        val player = _player?.player ?: return;
+        if (index in getQueue().indices && index < player.mediaItemCount) player.seekTo(index, 0);
+    }
+
+    fun getCurrentIndex(): Int? = _player?.player?.currentMediaItemIndex?.takeIf { it in getQueue().indices };
+
+    fun getCurrentTrack(): IPlayableTrack? = getCurrentIndex()?.let { getQueue().getOrNull(it) };
 
     fun setQueueModify(context: Context, playable: IPlayable) {
         StateApp.instance.scopeOrNull?.launch(Dispatchers.IO) {

@@ -17,6 +17,8 @@ import com.bumptech.glide.request.target.CustomViewTarget
 import com.bumptech.glide.request.target.SimpleTarget
 import com.bumptech.glide.request.target.ViewTarget
 import com.bumptech.glide.request.transition.Transition
+import com.futo.music.images.ArtworkCache
+import com.futo.music.images.loadArtwork
 import com.futo.music.R
 import com.futo.music.logging.Logger
 import kotlinx.serialization.Contextual
@@ -29,15 +31,19 @@ data class ImageVariable(
     val resId: Int? = null,
     @Transient
     @Contextual
-    private val bitmap: Bitmap? = null
+    private val bitmap: Bitmap? = null,
+    @Transient
+    private val artwork: ArtworkCache.Source? = null
 ) {
 
     val isEmpty: Boolean get() {
-        return url.isNullOrBlank() && (resId == null || resId == 0) && bitmap == null;
+        return url.isNullOrBlank() && (resId == null || resId == 0) && bitmap == null && artwork == null;
     }
 
     fun getGlideLoad(imageView: View): RequestBuilder<Drawable>? {
-        if(bitmap != null) {
+        if (artwork != null) {
+            return Glide.with(imageView).loadArtwork(artwork);
+        } else if(bitmap != null) {
             return Glide.with(imageView)
                 .load(bitmap)
         } else if(resId != null && resId > 0) {
@@ -45,7 +51,7 @@ data class ImageVariable(
                 .load(resId)
         } else if(!url.isNullOrEmpty()) {
             return Glide.with(imageView)
-                .load(url)
+                .loadArtwork(url)
         } else {
             return null;
         }
@@ -53,7 +59,12 @@ data class ImageVariable(
 
     @SuppressLint("DiscouragedApi")
     fun setImageView(imageView: ImageView, fallbackResId: Int = -1) {
-        if(bitmap != null) {
+        if (artwork != null) {
+            getGlideLoad(imageView)!!
+                .placeholder(fallbackResId.coerceAtLeast(0))
+                .error(fallbackResId.coerceAtLeast(0))
+                .into(imageView);
+        } else if(bitmap != null) {
             Glide.with(imageView)
                 .load(bitmap)
                 .into(imageView)
@@ -63,7 +74,7 @@ data class ImageVariable(
                 .into(imageView)
         } else if(!url.isNullOrEmpty()) {
             Glide.with(imageView)
-                .load(url)
+                .loadArtwork(url)
                 .placeholder(fallbackResId.coerceAtLeast(0))
                 .fallback(fallbackResId.coerceAtLeast(0))
                 .error(fallbackResId.coerceAtLeast(0))
@@ -106,6 +117,8 @@ data class ImageVariable(
     }
 
     companion object {
+        fun fromArtwork(source: ArtworkCache.Source): ImageVariable = ImageVariable(artwork = source);
+
         fun fromUrl(url: String?): ImageVariable? {
             if(url == null)
                 return null;

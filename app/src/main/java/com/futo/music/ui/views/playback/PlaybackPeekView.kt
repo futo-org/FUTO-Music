@@ -1,5 +1,6 @@
 package com.futo.music.ui.views.playback
 
+import com.futo.music.images.loadArtwork
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.graphics.Rect
@@ -236,10 +237,10 @@ class PlaybackPeekView: ConstraintLayout {
                 if (!isCurrentUpdate(version, player)) return@launch;
                 if (track != null)
                     setTrackInfo(track.name, track.artistLine, player.hasNextMediaItem());
-                val image = withContext(Dispatchers.IO) { track?.getImage(); };
+                val image = withContext(Dispatchers.IO) { track?.getImage(true); };
                 if (!isCurrentUpdate(version, player)) return@launch;
                 val metadataArt: Any? = metadata?.artworkUri ?: metadata?.artworkData;
-                (image?.getGlideLoad(_imageArt) ?: _imageRequests.load(metadataArt))
+                (image?.getGlideLoad(_imageArt) ?: _imageRequests.loadArtwork(metadataArt))
                     .placeholder(R.drawable.unknown_music)
                     .fallback(R.drawable.unknown_music)
                     .error(R.drawable.unknown_music)

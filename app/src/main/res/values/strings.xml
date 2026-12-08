@@ -77,4 +77,20 @@
     <string name="changelog_update_available">Update available</string>
     <string name="changelog_update">Update</string>
     <string name="changelog_empty">No changelog provided for this version.</string>
+    <string name="queue_title">Queue</string>
+    <string name="queue_close">Close queue</string>
+    <string name="queue_position">Song %1$d of %2$d</string>
+    <string name="queue_summary_duration">%1$s · %2$s</string>
+    <string name="queue_reorder_hint">Drag to reorder</string>
+    <string name="queue_empty">Your queue is empty</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_library_only">Only songs in your library can be saved to a playlist.</string>
+    <string name="queue_save_repeated">Repeated songs are saved once, in queue order.</string>
+    <string name="queue_saved">Queue saved as playlist</string>
+    <string name="queue_unknown_song">Unknown song</string>
+    <string name="queue_current_song">Current song</string>
+    <string name="queue_remove_song">Remove from queue</string>
+    <string name="queue_song_options">Song options</string>
+    <string name="playlist_create_failed">Could not save the playlist. Check that its songs are still in your library and try again.</string>
+    <string name="playlist_empty">This playlist is empty</string>
 </resources>

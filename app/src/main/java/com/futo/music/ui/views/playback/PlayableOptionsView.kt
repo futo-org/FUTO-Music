@@ -1,5 +1,6 @@
 package com.futo.music.ui.views.playback
 
+import com.futo.music.navigatePlayback
 import android.animation.Animator
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
@@ -20,7 +21,6 @@ import com.futo.music.audioContainerToExtension
 import com.futo.music.constructs.Event0
 import com.futo.music.fragments.main.ArtistFragment
 import com.futo.music.fragments.main.HomeFragment
-import com.futo.music.fragments.main.PlaybackFragment
 import com.futo.music.getPlayedDate
 import com.futo.music.isHidden
 import com.futo.music.logging.Logger
@@ -121,7 +121,7 @@ class PlayableOptionsView: ConstraintLayout {
         _buttonPlay.onClick.subscribe {
             hide();
             val parent = _currentPlayableParent;
-            val current = _currentPlayable;
+            val current = _currentPlayable ?: return@subscribe;
             val currentItemID = if(current is IPlayableTrack) current.getItemId() else null;
             if(parent != null && currentItemID != null) {
                 getScope()?.launch(Dispatchers.IO) {
@@ -131,23 +131,23 @@ class PlayableOptionsView: ConstraintLayout {
 
                         withContext(Dispatchers.Main) {
                             if(trackIndex >= 0) {
-                                StateApp.instance.activity()?.navigate<PlaybackFragment>(parent.withSettings(
+                                StateApp.instance.activity()?.fragCurrent?.navigatePlayback(parent.withSettings(
                                     PlaySettings(index = trackIndex)));
                             }
                             else
-                                StateApp.instance.activity()?.navigate<PlaybackFragment>(current);
+                                StateApp.instance.activity()?.fragCurrent?.navigatePlayback(current);
                         }
                     }
                     catch(ex: Throwable) {
                         Logger.e("PlayableOptionsView", "Failed to play as collection", ex);
                             withContext(Dispatchers.Main) {
-                            StateApp.instance.activity()?.navigate<PlaybackFragment>(current);
+                            StateApp.instance.activity()?.fragCurrent?.navigatePlayback(current);
                         }
                     }
                 }
             }
-            else if(current != null)
-                StateApp.instance.activity()?.navigate<PlaybackFragment>(current);
+            else
+                StateApp.instance.activity()?.fragCurrent?.navigatePlayback(current);
         }
         _buttonPlayNext.onClick.subscribe {
             _currentPlayable?.let {

@@ -76,7 +76,7 @@
                 android:lineSpacingExtra="2dp"
                 android:textColor="#DDDDDD"
                 android:textSize="14sp"
-                android:textIsSelectable="true" />
+                android:textIsSelectable="false" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

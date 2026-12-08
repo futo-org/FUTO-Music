@@ -1,5 +1,6 @@
 package com.futo.music.ui.viewholders
 
+import com.futo.music.images.loadArtwork
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.ImageButton
@@ -58,7 +59,7 @@ class FilesDirectoryViewHolder(val viewGroup: ViewGroup) : IFilesView {
 
         val img = StateFiles.instance.getDirectoryImage(value.path);
         Glide.with(_imageThumbnail)
-            .load(img)
+            .loadArtwork(img)
             .placeholder(R.drawable.ic_files)
             .fallback(R.drawable.ic_files)
             .error(R.drawable.ic_files)

@@ -413,15 +413,21 @@ class StateDatabase(
     }
 
 
-    fun createPlaylist(name: String): Long {
-        val result = insertOrUpdate(DBPlaylist(
-            name = name,
-            dateAdded = OffsetDateTime.now(),
-            datePlayed = OffsetDateTime.MIN,
-            score = -1,
-            dateModified = OffsetDateTime.now()
-        ));
-        return result;
+    fun createPlaylist(name: String, tracks: List<DBTrack> = emptyList()): Long {
+        return db.runInTransaction<Long> {
+            val uniqueTracks = tracks.distinctBy { it.id };
+            check(uniqueTracks.all { db.tracksDao().get(it.id) != null }) { "Some songs are no longer in your library" };
+            val id = insertOrUpdate(DBPlaylist(
+                name = name,
+                dateAdded = OffsetDateTime.now(),
+                datePlayed = OffsetDateTime.MIN,
+                score = -1,
+                dateModified = OffsetDateTime.now()
+            ));
+            uniqueTracks.forEachIndexed { index, track -> addTrackToPlaylist(id, track.id, index); };
+            if (uniqueTracks.isNotEmpty()) updatePlaylistMetadata(id);
+            id;
+        };
     }
     fun addTrackToPlaylist(playlistId: Long, trackId: Long, order: Int = -1): Long {
         val orderToUse = if(order >= 0)

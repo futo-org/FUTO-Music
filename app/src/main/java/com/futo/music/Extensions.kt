@@ -9,6 +9,9 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
+import com.futo.music.activities.MainActivity
+import com.futo.music.fragments.MainActivityFragment
 import androidx.palette.graphics.Palette
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -102,6 +105,29 @@ fun IPlayable.withSettings(settings: PlaySettings): IPlayableWithPlaySettings {
 }
 
 
+fun MainActivityFragment.navigatePlayback(playable: IPlayable) {
+    navigatePlayback(playable, playable);
+}
+
+fun MainActivityFragment.navigatePlayback(playable: IPlayableWithPlaySettings) {
+    navigatePlayback(playable.playable, playable);
+}
+
+private fun MainActivityFragment.navigatePlayback(playable: IPlayable, parameter: Any) {
+    val host = activity as? MainActivity ?: return;
+    val source = host.fragCurrent;
+    lifecycleScope.launch {
+        val hasTracks = withContext(Dispatchers.IO) { playable.getTracks(host).isNotEmpty(); };
+        if (!isAdded || host.fragCurrent !== source) return@launch;
+        if (!hasTracks) {
+            UIDialogs.appToast(if (playable is DBPlaylist) host.getString(R.string.playlist_empty) else "No tracks in this collection");
+            return@launch;
+        }
+        navigate<PlaybackFragment>(parameter);
+    };
+}
+
+
 fun IPlayable.openPlayable(fragment: MainFragment, preferMenu: Boolean = false, parentPlayable: IPlayable? = null) {
     if(this is DBArtist && !preferMenu)
         fragment.navigate<ArtistFragment>(this);
@@ -119,7 +145,7 @@ fun IPlayable.openPlayable(fragment: MainFragment, preferMenu: Boolean = false, 
                     val index = parentTracks.indexOfFirst { it.getItemId() == this@openPlayable.getItemId() };
                     withContext(Dispatchers.Main) {
                         if (index >= 0)
-                            fragment.navigate<PlaybackFragment>(
+                            fragment.navigatePlayback(
                                 parentPlayable.withSettings(
                                     PlaySettings(
                                         index = index
@@ -127,12 +153,12 @@ fun IPlayable.openPlayable(fragment: MainFragment, preferMenu: Boolean = false, 
                                 )
                             );
                         else
-                            fragment.navigate<PlaybackFragment>(this);
+                            fragment.navigatePlayback(this@openPlayable);
                     }
                 }
             }
             else
-                fragment.navigate<PlaybackFragment>(this);
+                fragment.navigatePlayback(this);
         }
     }
 }

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="64dp"
+    android:layout_marginBottom="4dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp"
+    android:background="@drawable/background_queue_track">
+
+    <ImageButton
+        android:id="@+id/image_drag_drop"
+        android:layout_width="40dp"
+        android:layout_height="48dp"
+        android:scaleType="fitCenter"
+        android:contentDescription="@string/queue_reorder_hint"
+        android:padding="8dp"
+        android:src="@drawable/ic_dragdrop_white"
+        android:alpha="0.55"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent" />
+
+    <com.google.android.material.imageview.ShapeableImageView
+        android:id="@+id/image_thumbnail"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:scaleType="centerCrop"
+        android:importantForAccessibility="no"
+        app:shapeAppearanceOverlay="@style/roundedCorners_4dp"
+        app:layout_constraintStart_toEndOf="@id/image_drag_drop"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent" />
+
+    <LinearLayout
+        android:id="@+id/queue_track_text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical"
+        app:layout_constraintStart_toEndOf="@id/image_thumbnail"
+        app:layout_constraintEnd_toStartOf="@id/button_delete"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent">
+
+        <TextView
+            android:id="@+id/text_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/inter_regular"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:textColor="@color/white"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/text_metadata"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="#AAAAAA"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/queue_current_indicator"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:padding="2dp"
+        android:background="#111111"
+        android:src="@drawable/ic_equalizer"
+        android:scaleType="fitCenter"
+        android:contentDescription="@string/queue_current_song"
+        app:tint="#91BCFF"
+        app:layout_constraintEnd_toEndOf="@id/image_thumbnail"
+        app:layout_constraintBottom_toBottomOf="@id/image_thumbnail" />
+
+    <ImageButton
+        android:id="@+id/button_delete"
+        android:layout_width="40dp"
+        android:layout_height="48dp"
+        android:padding="6dp"
+        android:scaleType="fitCenter"
+        android:contentDescription="@string/queue_remove_song"
+        android:src="@drawable/ic_close"
+        app:layout_constraintEnd_toStartOf="@id/button_more"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent" />
+
+    <ImageButton
+        android:id="@+id/button_more"
+        android:layout_width="40dp"
+        android:layout_height="48dp"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
+        android:contentDescription="@string/queue_song_options"
+        android:src="@drawable/ic_dots"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent" />
+</androidx.constraintlayout.widget.ConstraintLayout>

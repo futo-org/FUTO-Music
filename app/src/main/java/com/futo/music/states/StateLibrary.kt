@@ -1,5 +1,6 @@
 package com.futo.music.states
 
+import com.futo.music.images.ArtworkCache
 import android.content.ContentUris
 import android.content.Context
 import android.database.Cursor
@@ -127,6 +128,7 @@ class StateLibrary {
             Logger.e(TAG, "Rescan failed", ex);
         }
 
+        ArtworkCache.instance.invalidate();
         onSyncCompleted.emit();
         return Pair(trackDeleted, toRescan);
     }
@@ -234,6 +236,7 @@ class StateLibrary {
             Logger.e(TAG, "Rescan failed", ex)
         }
 
+        ArtworkCache.instance.invalidate();
         onSyncCompleted.emit();
         return ImportResult(albumPos, artistPos, trackPos,
             albumNew, artistNew, trackNew, trackDeleted, toRescan, newTrackNames);
@@ -320,6 +323,7 @@ class StateLibrary {
             Logger.e(TAG, "Rescan failed", ex);
         }
 
+        ArtworkCache.instance.invalidate();
         onSyncCompleted.emit();
         return ImportResult(albumPos, artistPos, trackPos,
             albumNew, artistNew, trackNew, trackDeleted, toRescan, newTrackNames);

@@ -1,5 +1,6 @@
 package com.futo.music.extensions
 
+import com.futo.music.images.loadArtwork
 import android.graphics.Bitmap
 import android.widget.ImageView
 import androidx.media3.common.MediaMetadata
@@ -20,7 +21,7 @@ fun ImageView.setAlbumArt(mediaMetadata: MediaMetadata, bitmapIntercept: ((Bitma
 
         var builder = if (mediaMetadata.artworkUri != null)
             Glide.with(this)
-                .load(mediaMetadata.artworkUri)
+                .loadArtwork(mediaMetadata.artworkUri)
                 .placeholder(R.drawable.unknown_music)
         else
             Glide.with(this)

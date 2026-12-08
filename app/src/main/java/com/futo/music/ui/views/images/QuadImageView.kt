@@ -1,5 +1,6 @@
 package com.futo.music.ui.views.images
 
+import com.futo.music.images.loadArtwork
 import android.content.Context
 import android.util.AttributeSet
 import android.view.LayoutInflater
@@ -48,7 +49,7 @@ class QuadImageView: ConstraintLayout {
                 val thumb = imageThumbnailGrid[i];
                 val img = imgs[i];
                 Glide.with(thumb)
-                    .load(img)
+                    .loadArtwork(img)
                     .fallback(R.drawable.unknown_music)
                     .into(thumb)
             } else

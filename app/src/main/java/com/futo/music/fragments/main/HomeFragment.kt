@@ -1,5 +1,6 @@
 package com.futo.music.fragments.main
 
+import com.futo.music.navigatePlayback
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.LayoutInflater
@@ -366,7 +367,7 @@ class HomeFragment: MainFragment() {
                 fragment.lifecycleScope.launch(Dispatchers.IO) {
                     val tracks = StateDatabase.instance.getTrackListShuffled(500);
                     withContext(Dispatchers.Main) {
-                        fragment.navigate<PlaybackFragment>(Vibe("Shuffle", ImageVariable.fromResource(R.drawable.unknown_music), listOf(), listOf(), tracks, QueueType.Shuffle));
+                        fragment.navigatePlayback(Vibe("Shuffle", ImageVariable.fromResource(R.drawable.unknown_music), listOf(), listOf(), tracks, QueueType.Shuffle));
                     }
                 }
             }
@@ -380,7 +381,7 @@ class HomeFragment: MainFragment() {
                     val tracks = shuffle.getTracksWithReason(500);
                     withContext(Dispatchers.Main) {
                         val name = if(Settings.instance.developer.showAlgorithmName) shuffle.javaClass.simpleName else "Smart Shuffle";
-                        fragment.navigate<PlaybackFragment>(Vibe(name, ImageVariable.fromResource(R.drawable.unknown_music), listOf(), listOf(), tracks.first, QueueType.SmartShuffle, reasons = tracks.second));
+                        fragment.navigatePlayback(Vibe(name, ImageVariable.fromResource(R.drawable.unknown_music), listOf(), listOf(), tracks.first, QueueType.SmartShuffle, reasons = tracks.second));
                     }
                 }
             }

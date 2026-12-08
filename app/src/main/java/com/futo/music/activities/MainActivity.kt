@@ -49,6 +49,7 @@ import androidx.media3.session.SessionToken
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.futo.music.R
+import com.futo.music.navigatePlayback
 import com.futo.music.RootInsetsController
 import com.futo.music.UIDialogs
 import com.futo.music.UIDialogs.ActionStyle
@@ -1357,7 +1358,7 @@ class MainActivity : AppCompatActivity() {
             val dbT = StateDatabase.instance.getTrackByFileName(title);
             if (dbT != null) {
                 lifecycleScope.launch(Dispatchers.Main) {
-                    navigate<PlaybackFragment>(dbT);
+                    fragCurrent?.navigatePlayback(dbT);
                 }
                 return;
             }
@@ -1365,7 +1366,7 @@ class MainActivity : AppCompatActivity() {
             val t = StateLibrary.instance.getTrackByDisplayName(this, title);
             if (t != null) {
                 lifecycleScope.launch(Dispatchers.Main) {
-                    navigate<PlaybackFragment>(t);
+                    fragCurrent?.navigatePlayback(t);
                 }
                 return;
             }
@@ -1396,7 +1397,7 @@ class MainActivity : AppCompatActivity() {
             track.withAlbum(Album(album, null, null, null, null));
 
         lifecycleScope.launch(Dispatchers.Main) {
-            navigate<PlaybackFragment>(track);
+            fragCurrent?.navigatePlayback(track);
         }
     }
 

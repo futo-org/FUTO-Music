@@ -1,5 +1,6 @@
 package com.futo.music.ui.views.containers
 
+import com.futo.music.images.loadArtwork
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
@@ -195,7 +196,7 @@ class PlayableHeader: ConstraintLayout {
             val image = playable.getImage();
             if (image?.url != null) {
                 var builder = Glide.with(imageHeader)
-                    .load(image.url)
+                    .loadArtwork(image.url)
                     .fallback(R.drawable.background_button_black);
                 if (withGlobalBackground) {
                     builder = builder

@@ -1,5 +1,6 @@
 package com.futo.music.fragments.main
 
+import com.futo.music.navigatePlayback
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -110,12 +111,12 @@ class AlbumFragment: MainFragment() {
 
             header.onPlayAll.subscribe {
                 albumCurrent?.let {
-                    fragment.navigate<PlaybackFragment>(it);
+                    fragment.navigatePlayback(it);
                 }
             }
             header.onShuffleAll.subscribe {
                 albumCurrent?.let {
-                    fragment.navigate<PlaybackFragment>(it.withSettings(PlaySettings(shuffle = true)));
+                    fragment.navigatePlayback(it.withSettings(PlaySettings(shuffle = true)));
                 }
             }
 
@@ -143,10 +144,10 @@ class AlbumFragment: MainFragment() {
 
             /*
             _buttonPlayAll.onClick.subscribe {
-                fragment.navigate<PlaybackFragment>(albumCurrent ?: return@subscribe);
+                fragment.navigatePlayback(albumCurrent ?: return@subscribe);
             }
             _buttonShuffleAll.onClick.subscribe {
-                fragment.navigate<PlaybackFragment>(albumCurrent?.withSettings(PlaySettings(true)) ?: return@subscribe);
+                fragment.navigatePlayback(albumCurrent?.withSettings(PlaySettings(true)) ?: return@subscribe);
             }
             */
 

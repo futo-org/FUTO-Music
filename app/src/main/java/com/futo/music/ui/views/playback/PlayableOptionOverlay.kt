@@ -1,5 +1,6 @@
 package com.futo.music.ui.views.playback
 
+import com.futo.music.navigatePlayback
 import android.animation.Animator
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
@@ -17,7 +18,6 @@ import com.futo.music.R
 import com.futo.music.UIDialogs
 import com.futo.music.audioContainerToExtension
 import com.futo.music.fragments.main.ArtistFragment
-import com.futo.music.fragments.main.PlaybackFragment
 import com.futo.music.models.playable.IPlayable
 import com.futo.music.states.StateApp
 import com.futo.music.states.StateDatabase
@@ -93,7 +93,7 @@ class PlayableOptionOverlay: ConstraintLayout {
 
         _buttonPlay.onClick.subscribe {
             _currentPlayable?.let {
-                StateApp.instance.activity()?.navigate<PlaybackFragment>(it);
+                StateApp.instance.activity()?.fragCurrent?.navigatePlayback(it);
             }
             hide();
         }

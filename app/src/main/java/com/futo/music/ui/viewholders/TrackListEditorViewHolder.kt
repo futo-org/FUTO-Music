@@ -11,9 +11,12 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView.ViewHolder
 import com.futo.music.R
 import com.futo.music.constructs.Event1
+import com.futo.music.models.playable.IPlayable
+import com.futo.music.models.playable.Track
 import com.futo.music.models.playable.IPlayableTrack
 import com.futo.music.ui.views.images.PlayableThumbnailLoader
 import com.futo.music.storage.db.DBTrack
+import com.futo.music.states.StateDatabase
 
 class TrackListEditorViewHolder : ViewHolder {
     private val _root: ConstraintLayout;
@@ -26,19 +29,17 @@ class TrackListEditorViewHolder : ViewHolder {
     private val _buttonDelete: ImageButton;
     private val _buttonMore: ImageButton;
 
-    var track: DBTrack? = null
+    var track: IPlayableTrack? = null
         private set;
 
-    private var _isSelected: Boolean = false;
-    private var trackCurrent: IPlayableTrack? = null;
-    private val trackCurrentChanged: Event1<IPlayableTrack?>?;
+    private val currentIndicator: View?;
 
-    val onClick = Event1<DBTrack>();
-    val onRemove = Event1<DBTrack>();
-    val onOptions = Event1<DBTrack>();
+    val onClick = Event1<IPlayableTrack>();
+    val onRemove = Event1<IPlayableTrack>();
+    val onOptions = Event1<IPlayableTrack>();
 
     @SuppressLint("ClickableViewAccessibility")
-    constructor(view: View, touchHelper: ItemTouchHelper? = null, currentTrackChanged: Event1<IPlayableTrack?>? = null, currentTrack: IPlayableTrack? = null) : super(view) {
+    constructor(view: View, touchHelper: ItemTouchHelper? = null) : super(view) {
         _root = view.findViewById(R.id.root);
 
         _textName = view.findViewById(R.id.text_name);
@@ -49,8 +50,7 @@ class TrackListEditorViewHolder : ViewHolder {
         _buttonDelete = view.findViewById(R.id.button_delete);
         _buttonMore = view.findViewById(R.id.button_more);
 
-        trackCurrent = currentTrack;
-        trackCurrentChanged = currentTrackChanged;
+        currentIndicator = view.findViewById(R.id.queue_current_indicator);
 
         _imageDragDrop.setOnTouchListener { _, event ->
             if (touchHelper != null && event.action == MotionEvent.ACTION_DOWN) {
@@ -73,50 +73,40 @@ class TrackListEditorViewHolder : ViewHolder {
             onOptions.emit(v);
         }
 
-        trackCurrentChanged?.subscribe {
-            val isSelected = trackCurrent?.getItemId()?.toLongOrNull() == it?.getItemId()?.toLongOrNull();
-            trackCurrent = it;
-            if(_isSelected != isSelected) {
-                _isSelected = isSelected;
-                setSelected(_isSelected);
-            }
-        }
     }
 
-    fun bind(t: IPlayableTrack, canEdit: Boolean, thumbnailVisible: Boolean = false) {
-        if(t is DBTrack) {
-
-            _textName.text = t.name;
-            _textMetadata.text = t.author;
-
-            if (canEdit) {
-                _buttonDelete.visibility = View.VISIBLE;
-                _imageDragDrop.visibility = View.VISIBLE;
-            } else {
-                _buttonDelete.visibility = View.GONE;
-                _imageDragDrop.visibility = View.GONE;
-            }
-
-            if(thumbnailVisible) {
-                _imageThumbnail.visibility = View.VISIBLE;
-                thumbnailLoader.load(t, R.drawable.unknown_music);
-            }
-            else {
-                thumbnailLoader.clear();
-                _imageThumbnail.visibility = View.GONE;
-            }
-
-            if(t.id == trackCurrent?.getItemId()?.toLongOrNull())
-                _isSelected = true;
-            else
-                _isSelected = false;
-            setSelected(_isSelected);
-
-            track = t;
+    fun bind(t: IPlayableTrack, canEdit: Boolean, thumbnailVisible: Boolean = false, selected: Boolean = false) {
+        track = t;
+        _textName.text = (t as? IPlayable)?.name ?: _root.context.getString(R.string.queue_unknown_song);
+        _textMetadata.text = when (t) {
+            is DBTrack -> t.artistLine?.takeIf { it.isNotBlank() } ?: t.author;
+            is Track -> t.artist?.name ?: "";
+            else -> "";
+        };
+        _textMetadata.visibility = if (_textMetadata.text.isNotBlank()) View.VISIBLE else View.GONE;
+        _buttonDelete.visibility = if (canEdit) View.VISIBLE else View.GONE;
+        _buttonMore.visibility = if (t is DBTrack) View.VISIBLE else View.GONE;
+        _imageDragDrop.visibility = if (canEdit) View.VISIBLE else View.GONE;
+        _imageThumbnail.visibility = if (thumbnailVisible) View.VISIBLE else View.GONE;
+        if (thumbnailVisible && t is IPlayable) {
+            val artwork = if (currentIndicator != null && t is DBTrack) object : IPlayable by t {
+                override fun getImage() = t.getImage()?.takeUnless { it.isEmpty || it.resId == R.drawable.ic_image_broken }
+                    ?: StateDatabase.instance.getTrackAlbums(t.id).firstNotNullOfOrNull { it.getImage()?.takeUnless { image -> image.isEmpty } };
+            } else t;
+            thumbnailLoader.load(artwork, R.drawable.unknown_music);
+        } else {
+            thumbnailLoader.clear();
+            _imageThumbnail.setImageResource(R.drawable.unknown_music);
         }
+        setSelected(selected);
     }
 
     fun setSelected(selected: Boolean) {
+        if (currentIndicator != null) {
+            _root.isSelected = selected;
+            currentIndicator.visibility = if (selected) View.VISIBLE else View.INVISIBLE;
+            return;
+        }
         if(selected)
             _root.setBackgroundColor(android.graphics.Color.argb(0.1f, 1f, 1f, 1f));
         else

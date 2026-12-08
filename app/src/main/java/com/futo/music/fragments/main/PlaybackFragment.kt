@@ -1,5 +1,6 @@
 package com.futo.music.fragments.main
 
+import com.futo.music.images.loadArtwork
 import android.animation.Animator
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
@@ -391,8 +392,9 @@ class PlaybackFragment: MainFragment() {
                 val currentTracks = StateQueue.instance.getQueue();
                 _queueOverlay.setPlayable(currentPlayable, currentTracks);
             }
-            _queueOverlay.onTracksOrderChanged.subscribe {
-                StateQueue.instance.setQueueModify(context, it);
+            _queueOverlay.onTrackMoved.subscribe { from, to ->
+                StateQueue.instance.moveQueueItem(from, to);
+                _queueOverlay.setPlayable(StateQueue.instance.getQueuePlayable(), StateQueue.instance.getQueue());
             }
 
             _buttonPlaylistAdd.setOnClickListener {
@@ -597,9 +599,9 @@ class PlaybackFragment: MainFragment() {
                         setTrackMetadata(track);
                     _queueOverlay.setCurrentTrack(track);
 
-                    val image = withContext(Dispatchers.IO) { track?.getImage(); };
+                    val image = withContext(Dispatchers.IO) { track?.getImage(true); };
                     val metadataArt: Any? = metadata?.artworkUri ?: metadata?.artworkData;
-                    val request = image?.getGlideLoad(_imageArt) ?: Glide.with(_imageArt).load(metadataArt);
+                    val request = image?.getGlideLoad(_imageArt) ?: Glide.with(_imageArt).loadArtwork(metadataArt);
                     request
                         .placeholder(R.drawable.unknown_music)
                         .fallback(R.drawable.unknown_music)
