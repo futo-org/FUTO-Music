@@ -73,6 +73,7 @@ class SettingsFragment: MainFragment() {
         val adapter: TabAdapter;
         val tabs: TabLayout;
 
+        private val backgroundGlow = resources.getDrawable(R.drawable.background_glow, context.theme);
         private var _settings: Settings;
 
         init {
@@ -140,7 +141,7 @@ class SettingsFragment: MainFragment() {
 
         fun onShown(paramter: Any? = null) {
             viewPager.setCurrentItem(tabIndex, false);
-            StateApp.instance.activity()?.setBackgroundTop(resources.getDrawable(R.drawable.background_glow), 2.5f, 0.5f, {
+            StateApp.instance.activity()?.setBackgroundTop(backgroundGlow, 2.5f, 0.5f, {
                 it.transform(Rotate(180))
             });
         }

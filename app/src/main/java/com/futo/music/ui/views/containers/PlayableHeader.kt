@@ -4,6 +4,7 @@ import com.futo.music.images.loadArtwork
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.Animation
@@ -22,6 +23,7 @@ import com.futo.music.colorIntensity
 import com.futo.music.constructs.Event0
 import com.futo.music.constructs.Event1
 import com.futo.music.dp
+import com.futo.music.toGradientDrawable
 import com.futo.music.extractBitmap
 import com.futo.music.extractColor
 import com.futo.music.images.GradientFadeTransformation
@@ -60,6 +62,10 @@ class PlayableHeader: ConstraintLayout {
     val onSearchChanged = Event1<String>();
     val onRatingChanged = Event1<Int>();
 
+    private var backgroundArtwork: BitmapDrawable? = null;
+    private var backgroundArtworkGeneration = 0;
+    private var backgroundGradient: Pair<Int, GradientDrawable>? = null;
+    private val backgroundTransformation = GradientFadeTransformation(GradientType.Vertical, false);
     private var switchIndex = 0;
     private var switchOptions: List<Pair<Int, ()->Unit>>? = null;
 
@@ -208,8 +214,10 @@ class PlayableHeader: ConstraintLayout {
                                     val intensity = 1f / colorIntensity;
                                     if (intensity > 1f)
                                         color = Color.rgb(Color.red(color) * intensity, Color.green(color) * intensity, Color.blue(color) * intensity);
-                                    it.setBackgroundBottomGradient(
-                                        color,
+                                    if (backgroundGradient?.first != color)
+                                        backgroundGradient = Pair(color, Color.TRANSPARENT.toGradientDrawable(color, GradientDrawable.Orientation.TOP_BOTTOM));
+                                    it.setBackgroundBottom(
+                                        backgroundGradient!!.second,
                                         0.5f,
                                         Math.min(1f, intensity)
                                     );
@@ -220,15 +228,14 @@ class PlayableHeader: ConstraintLayout {
                         .extractBitmap {
                             if (it == null)
                                 return@extractBitmap;
+                            if (backgroundArtwork?.bitmap !== it || backgroundArtworkGeneration != it.generationId) {
+                                backgroundArtwork = BitmapDrawable(context.resources, it);
+                                backgroundArtworkGeneration = it.generationId;
+                            }
                             StateApp.instance.activity()
-                                ?.setBackgroundTop(BitmapDrawable(context.resources, it), 1f, 0.4f, {
-                                    return@setBackgroundTop it.transform(
-                                        GradientFadeTransformation(
-                                            GradientType.Vertical,
-                                            false
-                                        )
-                                    );
-                                })
+                                ?.setBackgroundTop(backgroundArtwork!!, 1f, 0.4f) { builder ->
+                                    builder.transform(backgroundTransformation);
+                                };
                         }
                 }
                 builder.into(imageHeader);

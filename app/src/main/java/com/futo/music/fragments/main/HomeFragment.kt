@@ -200,6 +200,7 @@ class HomeFragment: MainFragment() {
 
     class FragView(frag: HomeFragment, inflater: LayoutInflater): MainFragView<HomeFragment>(frag, inflater, R.layout.fragment_home) {
 
+        private val backgroundGlow = resources.getDrawable(R.drawable.background_glow, context.theme);
         private val collectionViews = mutableMapOf<HomeTab, CollectionBrowserView>()
         private val loadedTabs = mutableSetOf<HomeTab>()
         private var collectionJob: Job? = null
@@ -683,7 +684,7 @@ class HomeFragment: MainFragment() {
         fun onShown(paramter: Any? = null) {
             updateContent();
             //StateApp.instance.activity()?.setBackgroundTopGradient(Color.rgb(10, 9, 39), 2f, 1f)
-            StateApp.instance.activity()?.setBackgroundTop(resources.getDrawable(R.drawable.background_glow), 2.5f, 0.5f);
+            StateApp.instance.activity()?.setBackgroundTop(backgroundGlow, 2.5f, 0.5f);
         }
 
         fun onHide() {
