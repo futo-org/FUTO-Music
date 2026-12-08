@@ -418,10 +418,11 @@ class HomeFragment: MainFragment() {
             }
             search.closeKeyboard(fragment.activity)
             collectionViews[fragment.selectedTab]?.search?.closeKeyboard(fragment.activity)
-            showTab(tab)
+            showTab(tab, animate = true)
         }
 
-        private fun showTab(tab: HomeTab) {
+        private fun showTab(tab: HomeTab, animate: Boolean = false) {
+            resetTabFade()
             collectionJob?.cancel()
             fragment.selectedTab = tab
             scroller.isVisible = tab == HomeTab.Overview
@@ -449,6 +450,18 @@ class HomeFragment: MainFragment() {
                 browser.isVisible = true
             }
             updateContent()
+            if (animate) {
+                val content = if (tab == HomeTab.Overview) scroller else collectionContainer
+                content.alpha = 0.4f
+                content.animate().alpha(1f).setDuration(140L).start()
+            }
+        }
+
+        private fun resetTabFade() {
+            for (content in listOf(scroller, collectionContainer)) {
+                content.animate().cancel()
+                content.alpha = 1f
+            }
         }
 
         private fun reloadCollection() {
@@ -487,6 +500,7 @@ class HomeFragment: MainFragment() {
         }
 
         fun disposeCollections() {
+            resetTabFade()
             saveCollectionStates()
             collectionJob?.cancel()
         }
@@ -688,6 +702,7 @@ class HomeFragment: MainFragment() {
         }
 
         fun onHide() {
+            resetTabFade()
             saveCollectionStates()
             collectionJob?.cancel()
             search.closeKeyboard(fragment.activity)

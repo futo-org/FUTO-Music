@@ -239,16 +239,11 @@ class PlaylistFragment: MainFragment() {
                 withContext(Dispatchers.Main) {
                     if (playlistCurrent?.id != playlist.id || StateApp.instance.activity()?.fragCurrent !== fragment)
                         return@withContext;
-                    if (songs.isEmpty()) {
-                        UIDialogs.appToast(context.getString(R.string.playlist_empty));
-                        fragment.closeSegment();
-                        return@withContext;
-                    }
                     //_adapter.setData(songs)
                     trackList.setTracks(ArrayList(songs), header.search.getText().isBlank());
                     _adapterDataset = songs
 
-                    header.setMetadata("${songs.size} track" + (if (songs.size > 1) "s" else ""))
+                    header.setMetadata("${songs.size} track" + (if (songs.size != 1) "s" else ""))
 
                     emptyView.isVisible = songs.isEmpty()
                 }
