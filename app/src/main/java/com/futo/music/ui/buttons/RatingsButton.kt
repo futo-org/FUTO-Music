@@ -122,6 +122,11 @@ class RatingsButton: ConstraintLayout {
             };
     }
 
+    fun setInteractionEnabled(enabled: Boolean) {
+        _container.isEnabled = enabled;
+        buttonStars.forEach { it.isEnabled = enabled; };
+    }
+
     fun getRatingAtPosition(touchX: Float): Int? {
         for(view in buttonStars) {
             if(touchX > view.left && touchX < view.right) {

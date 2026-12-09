@@ -13,6 +13,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
 import com.bumptech.glide.load.resource.bitmap.Rotate
+import com.futo.music.BuildConfig
 import com.futo.music.R
 import com.futo.music.UIDialogs
 import com.futo.music.activities.MainActivity
@@ -113,7 +114,7 @@ class SettingsFragment: MainFragment() {
                                     view.isVisible = false;
                             }
                         }
-                        else if(setting.name == "Check for Updates") {
+                        else if(setting.name == "Check for Updates" && BuildConfig.IS_PLAYSTORE_BUILD) {
                             if(view is View)
                                 view.isVisible = false;
                         }
