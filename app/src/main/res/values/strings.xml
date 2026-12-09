@@ -93,4 +93,34 @@
     <string name="queue_song_options">Song options</string>
     <string name="playlist_create_failed">Could not save the playlist. Check that its songs are still in your library and try again.</string>
     <string name="playlist_empty">This playlist is empty</string>
+    <string name="files_directories">Directories</string>
+    <string name="files_importable">Importables (%1$d)</string>
+    <string name="files_selected_directories">Selected folders</string>
+    <string name="files_parent_directory">Up one directory</string>
+    <string name="playlist_import_add">Import</string>
+    <string name="playlist_import_ignore">Ignore</string>
+    <string name="playlist_import_ignored">Ignored</string>
+    <string name="playlist_import_review">Review playlists</string>
+    <string name="playlist_import_found">Playlist files found</string>
+    <string name="playlist_import_single_title">Playlist: %1$s</string>
+    <string name="playlist_import_folder">Folder: %1$s</string>
+    <plurals name="playlist_import_batch">
+        <item quantity="one">%1$d playlist file available to import.</item>
+        <item quantity="other">%1$d playlist files available to import.</item>
+    </plurals>
+    <string name="playlist_import_show_ignored">Show ignored playlists</string>
+    <string name="playlist_import_none">No playlists to import.\nScan your selected folders to find .m3u and .m3u8 files.</string>
+    <string name="playlist_import_no_tracks">No compatible library tracks found. Only relative audio paths within the playlist folder and its subfolders are supported.</string>
+    <string name="playlist_import_partial_title">Review playlist import</string>
+    <string name="playlist_import_partial">%1$d tracks can be added.\n%2$d entries could not be matched or are unsupported.\n%3$d repeated entries will be included once.\n\nContinue?</string>
+    <string name="playlist_import_added">Playlist added</string>
+    <string name="playlist_import_failed">Could not read this playlist. It may be unavailable, empty, or unsupported. You can try again from Files → Importables.</string>
+    <string name="playlist_import_help">Playlist files (.m3u and .m3u8) are discovered when scanning your folders. Review them in Files → Importables, then Import or Ignore. Imported playlists update when their files change. If both versions change, choose which track list to keep. Keeping the app version does not write to the file.</string>
+    <string name="playlist_sync_conflict_title">Playlist changed: %1$s</string>
+    <string name="playlist_sync_conflict_message">Choose which track list to keep. File: %1$d tracks · App: %2$d tracks.</string>
+    <string name="playlist_sync_keep_file">Keep file</string>
+    <string name="playlist_sync_keep_app">Keep app</string>
+    <string name="playlist_sync_retry">Retry</string>
+    <string name="playlist_sync_failed_title">Could not sync: %1$s</string>
+    <string name="playlist_sync_failed_message">The file could not be read completely or some tracks are unavailable. Your app playlist has been kept.</string>
 </resources>

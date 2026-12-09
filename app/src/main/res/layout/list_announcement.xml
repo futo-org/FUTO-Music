@@ -32,7 +32,6 @@
         android:textColor="@color/white"
         android:fontFamily="@font/inter_regular"
         tools:text="Example Artist"
-        android:maxLines="1"
         app:layout_constraintLeft_toRightOf="@id/icon"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintRight_toLeftOf="@id/button_ignore"
@@ -50,7 +49,6 @@
         android:textColor="#888888"
         android:fontFamily="@font/inter_regular"
         tools:text="3 videos"
-        android:maxLines="2"
         app:layout_constraintTop_toBottomOf="@id/text_name"
         app:layout_constraintLeft_toRightOf="@id/icon"
         app:layout_constraintRight_toLeftOf="@id/button_ignore"
@@ -124,16 +122,17 @@
             android:layout_height="wrap_content"
             android:gravity="center">
             <LinearLayout
-                android:id="@+id/button_action"
+                android:id="@+id/button_action2"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginLeft="5dp"
                 android:layout_marginRight="5dp"
-                android:background="@drawable/background_button_primary"
+                android:background="@drawable/background_button_accent"
+                android:visibility="gone"
                 android:clickable="true">
 
                 <TextView
-                    android:id="@+id/button_action_text"
+                    android:id="@+id/button_action_text2"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Action"
@@ -146,17 +145,16 @@
                     android:paddingEnd="28dp" />
             </LinearLayout>
             <LinearLayout
-                android:id="@+id/button_action2"
+                android:id="@+id/button_action"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginLeft="5dp"
                 android:layout_marginRight="5dp"
-                android:background="@drawable/background_button_accent"
-                android:visibility="gone"
+                android:background="@drawable/background_button_primary"
                 android:clickable="true">
 
                 <TextView
-                    android:id="@+id/button_action_text2"
+                    android:id="@+id/button_action_text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Action"

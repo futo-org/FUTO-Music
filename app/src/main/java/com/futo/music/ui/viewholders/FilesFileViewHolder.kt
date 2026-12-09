@@ -93,6 +93,6 @@ class FilesFileViewHolder(val viewGroup: ViewGroup) : IFilesView {
         else
             _imageThumbnail.setImageResource(R.drawable.unknown_music);
         _textName.text = track.name;
-        _textMetadata.text = track.artistLine;
+        _textMetadata.text = item?.name ?: track.fileName;
     }
 }

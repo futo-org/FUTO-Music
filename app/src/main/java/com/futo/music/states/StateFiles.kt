@@ -1,6 +1,9 @@
 package com.futo.music.states
 
 import com.futo.music.images.ArtworkCache
+import com.futo.music.files.PlaylistFileImporter
+import com.futo.music.files.PlaylistImportEntry
+import com.futo.music.ui.PlaylistImportNotifications
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
@@ -10,7 +13,6 @@ import com.futo.music.UIDialogs
 import com.futo.music.constructs.Event1
 import com.futo.music.files.DocumentFileItem
 import com.futo.music.files.FastDocumentFile
-import com.futo.music.files.M3UPlaylist
 import com.futo.music.logging.Logger
 import com.futo.music.models.ImageVariable
 import com.futo.music.parentPath
@@ -26,6 +28,10 @@ import java.time.OffsetDateTime
 import java.util.UUID
 
 class StateFiles {
+    val playlistImporter: PlaylistFileImporter by lazy {
+        PlaylistFileImporter().also { PlaylistImportNotifications(it) }
+    }
+
     val onScanning = Event1<String>();
     val onScanningFinished = Event1<DirectoryScanResult>();
 
@@ -82,17 +88,22 @@ class StateFiles {
 
     fun scanAndProcessAll(context: Context) {
         val dirs = StateDatabase.instance.db.directoryDao().getAll();
-        for(dir in dirs){
-            try {
-                scanAndProcessDirectory(context, dir, null, false, true);
+        val playlistScan = PlaylistScanResult();
+        try {
+            for (dir in dirs) {
+                try {
+                    scanAndProcessDirectory(context, dir, null, false, true, playlistScan);
+                }
+                catch (ex: Throwable) {
+                    Logger.e(TAG, "Failed to rescan dir ${dir.name}", ex);
+                    UIDialogs.appToast("Rescan ${dir.name} failed:\n" + ex.message);
+                }
             }
-            catch(ex: Throwable) {
-                Logger.e(TAG, "Failed to rescan dir ${dir.name}", ex);
-                UIDialogs.appToast("Rescan ${dir.name} failed:\n" + ex.message);
-            }
+        } finally {
+            playlistImporter.processScannedPlaylists(context, playlistScan.playlists);
         }
     }
-    fun scanAndProcessDirectory(context: Context, dir: DBDirectory, onlyFindTrackNames: MutableSet<String>? = null, preventNotify: Boolean = false, scanFileMetadata: Boolean = false) {
+    fun scanAndProcessDirectory(context: Context, dir: DBDirectory, onlyFindTrackNames: MutableSet<String>? = null, preventNotify: Boolean = false, scanFileMetadata: Boolean = false, playlistScan: PlaylistScanResult? = null) {
         UIDialogs.appToast("Scanning [${dir.name}]");
         val announcement = StateAnnouncement.instance.registerLoading("Scanning directory [${dir.name}]", "", ImageVariable.fromResource(R.drawable.ic_files), null, true);
 
@@ -160,14 +171,14 @@ class StateFiles {
             }
 
             announcement.setProgress(0.8, "Processing playlists..");
-            for (playlist in result.playlists) {
-                try {
-                    val m3u = M3UPlaylist.parse(playlist.file.readAsText(context) ?: continue, playlist.file.uri);
-                    if (m3u != null)
-                        Logger.i(TAG, "Playlist found: ${m3u.name}, ${m3u.path} with ${m3u.items.size} items");
-                } catch (ex: Throwable) {
-                    Logger.e(TAG, "Playlist parse error: " + ex.message, ex);
-                }
+            val playlistFiles = result.playlists.map { playlist ->
+                PlaylistImportEntry.fromFile(dir.id, playlist.file, playlist.parentUri.toString(), playlist.folderName);
+            };
+            if (playlistScan != null) {
+                playlistScan.playlists.addAll(playlistFiles);
+                playlistScan.scannedDirectoryIds.add(dir.id);
+            } else {
+                playlistImporter.processScannedPlaylists(context, playlistFiles);
             }
             ArtworkCache.instance.invalidate();
             announcement.setProgress(1.0, "Done!");
@@ -184,6 +195,25 @@ class StateFiles {
         }
         finally {
             StateAnnouncement.instance.closeAnnouncement(announcement.id);
+        }
+    }
+
+    fun scanPlaylistFiles(context: Context, result: PlaylistScanResult) {
+        for (root in StateDatabase.instance.db.directoryDao().getAll()) {
+            if (root.id in result.scannedDirectoryIds) continue;
+            try {
+                fun visit(folder: FastDocumentFile, displayPath: String) {
+                    for (file in folder.getFiles()) {
+                        if (file.isDirectory) visit(file, "$displayPath/${file.name}")
+                        else if (file.name.endsWith(".m3u", true) || file.name.endsWith(".m3u8", true))
+                            result.playlists.add(PlaylistImportEntry.fromFile(root.id, file, folder.uri.toString(), displayPath));
+                    }
+                }
+                root.getDirectoryDocument(context)?.let { visit(it, root.name) };
+                result.scannedDirectoryIds.add(root.id);
+            } catch (ex: Exception) {
+                Logger.e(TAG, "Could not discover playlists in ${root.name}", ex);
+            }
         }
     }
 
@@ -227,6 +257,10 @@ class StateFiles {
 
         val images = mutableListOf<Pair<String, DocumentFileItem>>();
         for(file in files){
+            if (file.name.endsWith(".m3u", true) || file.name.endsWith(".m3u8", true)) {
+                dir.playlists.add(DirectoryScanPlaylist(file.docFile, path, path.toString().toFileName()));
+                continue;
+            }
             var searchedFor = false;
             if(onlyFindNames != null && onlyFindNames.contains(file.name)) {
                 onlyFindNames.remove(file.name);
@@ -236,8 +270,6 @@ class StateFiles {
                 continue;
             if(file.mimeType.startsWith("image/"))
                 images.add(Pair(file.path.toString().toFileNameWithoutExtension(), file));
-            else if(file.name.endsWith(".m3u", true) || file.name.endsWith(".m3u8", true))
-                dir.playlists.add(DirectoryScanPlaylist(file.docFile));
             else if(file.mimeType.startsWith("audio/")) {
                 hasMusic = true;
 
@@ -245,7 +277,7 @@ class StateFiles {
                 if (trackId != null) {
                     dir.filePaths.add(DirectoryScanFile(file.uri, file.name, trackId));
 
-                    if (albumConfirmState < 2 || searchedFor) {
+                    if (albumConfirmState >= 0 && (albumConfirmState < 2 || searchedFor)) {
                         val album = StateDatabase.instance.getTrackAlbums(trackId).firstOrNull();
                         if (album != null) {
                             if (albumId == null || searchedFor) {
@@ -255,7 +287,6 @@ class StateFiles {
                                     albumConfirmState++;
                                 } else {
                                     albumConfirmState = -1;
-                                    break;
                                 }
                             }
                         }
@@ -423,6 +454,11 @@ class StateFiles {
     }
 }
 
+class PlaylistScanResult {
+    val playlists = mutableListOf<PlaylistImportEntry>();
+    val scannedDirectoryIds = mutableSetOf<Long>();
+}
+
 class DirectoryScanResult {
     val playlists = mutableListOf<DirectoryScanPlaylist>()
     val thumbnails = mutableListOf<DirectoryScanThumbnail>();
@@ -446,6 +482,8 @@ data class DirectoryScanFile(
 )
 data class DirectoryScanPlaylist(
     val file: FastDocumentFile,
+    val parentUri: Uri,
+    val folderName: String
 )
 data class DirectoryScanThumbnail(
     val path: Uri

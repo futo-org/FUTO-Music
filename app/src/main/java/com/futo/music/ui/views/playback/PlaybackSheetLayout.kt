@@ -13,10 +13,12 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewConfiguration
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import androidx.core.view.doOnLayout
+import androidx.core.view.updateLayoutParams
 import com.futo.music.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -42,6 +44,18 @@ class PlaybackSheetLayout(context: Context, attrs: AttributeSet? = null) : Frame
     var canStartDrag: ((MotionEvent) -> Boolean)? = null;
     var progress = 0f
         private set;
+
+    fun setContentInsets(left: Int, top: Int, right: Int, bottom: Int) {
+        // Extend the moving background to the window edges, retaining the controls' safe area.
+        updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            setMargins(-left, -top, -right, -bottom);
+            marginStart = if (this@PlaybackSheetLayout.layoutDirection == LAYOUT_DIRECTION_RTL) -right else -left;
+            marginEnd = if (this@PlaybackSheetLayout.layoutDirection == LAYOUT_DIRECTION_RTL) -left else -right;
+        }
+        findViewById<View>(R.id.fragment_player_sheet).updateLayoutParams<LayoutParams> {
+            setMargins(left, top, right, bottom);
+        }
+    }
 
     fun open(peek: PlaybackPeekView?, fromMiniDrag: Boolean) {
         stopAnimation();

@@ -15,14 +15,18 @@ class FastDocumentFile {
     val uri: Uri;
     val name: String;
     val mimeType: String;
+    val size: Long?;
+    val lastModified: Long?;
 
     val isDirectory: Boolean get() = mimeType == DocumentsContract.Document.MIME_TYPE_DIR;
 
-    constructor(docId: String, path: Uri, name: String, mimeType: String) {
+    constructor(docId: String, path: Uri, name: String, mimeType: String, size: Long? = null, lastModified: Long? = null) {
         this.id = docId;
         this.uri = path;
         this.name = name;
         this.mimeType = mimeType;
+        this.size = size;
+        this.lastModified = lastModified;
     }
 
     fun getFiles(): List<FastDocumentFile> {
@@ -78,7 +82,9 @@ class FastDocumentFile {
         val FAST_DOC_COLUMNS = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-            DocumentsContract.Document.COLUMN_MIME_TYPE);
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED);
 
         private fun readColumns(cursor: Cursor): FastDocumentFileColumns {
             return FastDocumentFileColumns(
@@ -91,7 +97,9 @@ class FastDocumentFile {
                 cursor.getString(0),
                 uri,
                 cursor.getString(1),
-                cursor.getString(2));
+                cursor.getString(2),
+                cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE).takeIf { it >= 0 && !cursor.isNull(it) }?.let { cursor.getLong(it).takeIf { value -> value >= 0 } },
+                cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED).takeIf { it >= 0 && !cursor.isNull(it) }?.let { cursor.getLong(it).takeIf { value -> value > 0 } });
         }
 
 

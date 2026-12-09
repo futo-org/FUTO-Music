@@ -637,8 +637,8 @@ class UIDialogs {
                 }
             }
         }
-        fun showCreatePlaylistDialog(context: Context, scope: CoroutineScope, tracks: List<DBTrack> = emptyList(), onResult: (Long?)->Unit) {
-            showPlaylistNameDialog(context, scope, null) { name ->
+        fun showCreatePlaylistDialog(context: Context, scope: CoroutineScope, tracks: List<DBTrack> = emptyList(), initialName: String = "", onResult: (Long?)->Unit): AlertDialog {
+            return showPlaylistNameDialog(context, scope, null, initialName) { name ->
                 if (name == null)
                     onResult(null);
                 else
@@ -680,7 +680,7 @@ class UIDialogs {
             }
         }
 
-        private fun showPlaylistNameDialog(context: Context, scope: CoroutineScope, playlist: DBPlaylist?, onResult: (String?)->Unit) {
+        private fun showPlaylistNameDialog(context: Context, scope: CoroutineScope, playlist: DBPlaylist?, initialName: String = "", onResult: (String?)->Unit): AlertDialog {
             val isRename = playlist != null;
             lateinit var dialog: AlertDialog;
             var submitted = false;
@@ -690,7 +690,7 @@ class UIDialogs {
             dialog = showDialog(context, 0, false,
                 if (isRename) "Rename Playlist" else "New Playlist",
                 if (isRename) "Enter a new name for your playlist" else "Enter a name for your new playlist",
-                null, playlist?.name ?: "", "Playlist name...", 0,
+                null, playlist?.name ?: initialName, "Playlist name...", 0,
                 Action("Cancel", {
                     closeInput();
                     onResult(null);
@@ -715,6 +715,7 @@ class UIDialogs {
                                     else "Are you sure you want to create a playlist with the same name?",
                                     { onResult(name); }, { onResult(null); });
                                 confirmation.findViewById<ImageView>(R.id.dialog_icon).isVisible = false;
+                                confirmation.setOnCancelListener { onResult(null); };
                             }
                             else
                                 onResult(name);
@@ -722,6 +723,7 @@ class UIDialogs {
                     }
                 }, ActionStyle.PRIMARY));
 
+            dialog.setOnCancelListener { onResult(null); };
             dialog.findViewById<ImageView>(R.id.dialog_icon).isVisible = false;
             val input = dialog.findViewById<EditText>(R.id.dialog_text_input);
             val submit = dialog.findViewById<LinearLayout>(R.id.dialog_buttons).getChildAt(1);
@@ -749,6 +751,7 @@ class UIDialogs {
                     (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
                         ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
             }
+            return dialog;
         }
 
         fun showInputDialog(context: Context, scope: CoroutineScope, title: String, description: String, hint: String, button: String, onResult: (String?)->Unit) {

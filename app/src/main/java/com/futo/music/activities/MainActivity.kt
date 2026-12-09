@@ -109,6 +109,7 @@ import com.futo.music.models.playable.Album
 import com.futo.music.models.playable.Artist
 import com.futo.music.models.playable.Track
 import com.futo.music.states.SessionAnnouncement
+import com.futo.music.states.PlaylistScanResult
 import com.futo.music.states.StateFiles
 import com.futo.music.states.StatePayment
 import com.futo.music.storage.file.FragmentedStorage
@@ -318,12 +319,13 @@ class MainActivity : AppCompatActivity() {
         _rootInsetsController = RootInsetsController.attach(this, _rootView);
         _rootInsetsController.setLightSystemBarAppearance(lightStatus = false, lightNav = false);
         _rootInsetsController.onPaddingChanged.subscribe { top, bottom ->
-            _backgroundTop.updateLayoutParams {
+            _playbackSheet.setContentInsets(_rootView.paddingLeft, top, _rootView.paddingRight, bottom);
+            findViewById<ImageView>(R.id.image_background_top).updateLayoutParams {
                 if(this is ViewGroup.MarginLayoutParams) {
                     this.topMargin = top * -1;
                 }
             }
-            _backgroundBottom.updateLayoutParams {
+            findViewById<ImageView>(R.id.image_background_bottom).updateLayoutParams {
                 if(this is ViewGroup.MarginLayoutParams) {
                     this.bottomMargin = bottom * -1;
                 }
@@ -603,6 +605,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             if(isSyncing)
                 return@launch;
+            val playlistScan = PlaylistScanResult();
             var shouldSync = force || StateLibrary.instance.requireSync(this@MainActivity);
             var shouldScanDeleted = false;
 
@@ -638,7 +641,7 @@ class MainActivity : AppCompatActivity() {
                                 val db = StateDatabase.instance.db.directoryDao().get(rescan);
                                 Logger.i(TAG, "Rescanning ${db?.name}")
                                 if (db != null) {
-                                    StateFiles.instance.scanAndProcessDirectory(applicationContext, db, null, true);
+                                    StateFiles.instance.scanAndProcessDirectory(applicationContext, db, null, true, playlistScan = playlistScan);
                                     alreadyScanned.add(db.id);
                                 }
                             } catch (ex: Throwable) {
@@ -653,7 +656,7 @@ class MainActivity : AppCompatActivity() {
                             if(alreadyScanned.contains(dir.id))
                                 continue;
                             val namesToSearch = HashSet(results.newFileNames);
-                            StateFiles.instance.scanAndProcessDirectory(applicationContext, dir, namesToSearch, true, true);
+                            StateFiles.instance.scanAndProcessDirectory(applicationContext, dir, namesToSearch, true, true, playlistScan);
                         }
                         catch(ex: Throwable) {
                             Logger.e(TAG, "Failed to scan-added ${dir.name}", ex);
@@ -690,7 +693,7 @@ class MainActivity : AppCompatActivity() {
                                 val db = StateDatabase.instance.db.directoryDao().get(rescan);
                                 Logger.i(TAG, "Rescanning ${db?.name}")
                                 if (db != null) {
-                                    StateFiles.instance.scanAndProcessDirectory(applicationContext, db, null, true);
+                                    StateFiles.instance.scanAndProcessDirectory(applicationContext, db, null, true, playlistScan = playlistScan);
                                 }
                             } catch (ex: Throwable) {
                                 Logger.e(TAG, "Rescan failed for ${rescan}", ex);
@@ -700,6 +703,8 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+            StateFiles.instance.scanPlaylistFiles(applicationContext, playlistScan);
+            StateFiles.instance.playlistImporter.processScannedPlaylists(applicationContext, playlistScan.playlists);
         }
     }
 

@@ -16,7 +16,7 @@ class M3UPlaylist {
     companion object {
         private val SAFE_DIR_CHARS = Regex("^[A-Za-z0-9 _-]+$");
 
-        fun parse(str: String, path: Uri? = null): M3UPlaylist? {
+        fun parse(str: String, path: Uri? = null, allowEmpty: Boolean = false): M3UPlaylist? {
             val lines = str.removePrefix("\uFEFF").lineSequence();
             if (lines.firstOrNull()?.trim() != "#EXTM3U") return null;
             val playlist = M3UPlaylist();
@@ -30,7 +30,7 @@ class M3UPlaylist {
             }
             if (playlist.name.isNullOrBlank() && path != null)
                 playlist.name = path.lastPathSegment?.substringAfterLast('/')?.toFileNameWithoutExtension();
-            return playlist.takeIf { it.items.isNotEmpty() };
+            return playlist.takeIf { allowEmpty || it.items.isNotEmpty() };
         }
 
         private fun relativePath(path: String): String? {
