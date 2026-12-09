@@ -8,7 +8,7 @@ import android.app.Dialog
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Rect
-import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -32,12 +32,15 @@ import androidx.media3.common.Player
 import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.TimeBar
 import com.bumptech.glide.Glide
+import com.bumptech.glide.RequestBuilder
+import com.bumptech.glide.load.resource.bitmap.CenterCrop
+import com.bumptech.glide.request.target.CustomTarget
+import com.bumptech.glide.request.transition.Transition
 import com.futo.music.IPlayableWithPlaySettings
 import com.futo.music.R
 import com.futo.music.UIDialogs
 import com.futo.music.ui.dialogs.EqualizerDialog
 import com.futo.music.dp
-import com.futo.music.extractBitmap
 import com.futo.music.fragments.MainFragView
 import com.futo.music.gestures.OnSwipeTouchListener
 import com.futo.music.logging.Logger
@@ -142,6 +145,9 @@ class PlaybackFragment: MainFragment() {
         private val _root: ConstraintLayout?;
 
         private val _imageArt: ShapeableImageView;
+        private val _imageBackground: ImageView;
+        private var _backgroundTarget: CustomTarget<Drawable>? = null;
+        private var _pendingBackgroundTarget: CustomTarget<Drawable>? = null;
         private val _textTitle: TextView;
         private val _textArtist: TextView;
         private val _textAlbum: TextView;
@@ -226,6 +232,7 @@ class PlaybackFragment: MainFragment() {
             _root = findViewById(R.id.root);
 
             _imageArt = findViewById(R.id.image_art);
+            _imageBackground = frag.requireActivity().findViewById(R.id.playback_background_top);
 
             _textTitle = findViewById(R.id.text_title);
             _textAlbum = findViewById(R.id.text_album);
@@ -568,13 +575,15 @@ class PlaybackFragment: MainFragment() {
             _trackCurrent = null;
 
             _imageArt.setImageResource(R.drawable.unknown_music);
-            StateApp.instance.activity()?.takeIf { it.fragCurrent == fragment }?.hideBackgroundTop();
+            _imageBackground.animate().setListener(null);
+            _imageBackground.animate().cancel();
             _textTitle.text = metadata?.title ?: "";
             _textArtist.text = if (mediaItem == null) "" else metadata?.artist?.takeIf { it.isNotEmpty() } ?: "Unknown Artist";
             _textAlbum.text = metadata?.albumTitle ?: "";
             _imageArtist.isVisible = _textArtist.text.isNotEmpty();
             _imageAlbum.isVisible = _textAlbum.text.isNotEmpty();
             _buttonsRating.setRatingsFor(null);
+            _buttonsRating.visibility = View.INVISIBLE;
             setRatingFrom(null);
             _starArtist?.isVisible = false;
             _starAlbum?.isVisible = false;
@@ -584,8 +593,10 @@ class PlaybackFragment: MainFragment() {
 
             setPlaySkipButtonStates(player.hasPreviousMediaItem(), player.hasNextMediaItem(), player.mediaItemCount > 1);
             updateQueueState();
-            if (mediaItem == null)
+            if (mediaItem == null) {
+                clearBackgroundArtwork();
                 return;
+            }
 
             // Resolve the track and artwork together; never read mutable track state from an older request.
             _mediaUpdateJob = fragment.lifecycleScope.launch(Dispatchers.Main) {
@@ -595,6 +606,7 @@ class PlaybackFragment: MainFragment() {
                     };
                     _trackCurrent = track;
                     _buttonsRating.setRatingsFor(track) { _, _, type -> setRatingFrom(type); };
+                    _buttonsRating.visibility = if (track != null) View.VISIBLE else View.INVISIBLE;
                     if (track != null)
                         setTrackMetadata(track);
                     _queueOverlay.setCurrentTrack(track);
@@ -602,25 +614,11 @@ class PlaybackFragment: MainFragment() {
                     val image = withContext(Dispatchers.IO) { track?.getImage(true); };
                     val metadataArt: Any? = metadata?.artworkUri ?: metadata?.artworkData;
                     val request = image?.getGlideLoad(_imageArt) ?: Glide.with(_imageArt).loadArtwork(metadataArt);
+                    loadBackgroundArtwork(request.clone(), version);
                     request
                         .placeholder(R.drawable.unknown_music)
                         .fallback(R.drawable.unknown_music)
                         .error(R.drawable.unknown_music)
-                        .extractBitmap { bitmap ->
-                            if (version == _mediaUpdateVersion && !_isHidden) {
-                                StateApp.instance.activity()?.takeIf { it.fragCurrent == fragment }?.let { activity ->
-                                    if (bitmap == null)
-                                        activity.hideBackgroundTop();
-                                    else
-                                        activity.setBackgroundTop(BitmapDrawable(resources, bitmap), 2.3f, 0.4f) { builder ->
-                                            if (version == _mediaUpdateVersion && !_isHidden)
-                                                builder.transform(BlurTransformation(25, 3));
-                                            else
-                                                builder.load(null as Any?);
-                                        };
-                                }
-                            }
-                        }
                         .into(_imageArt);
 
                     val (artist, album) = withContext(Dispatchers.IO) {
@@ -645,8 +643,50 @@ class PlaybackFragment: MainFragment() {
                 }
                 catch (ex: Exception) {
                     Logger.e("PlaybackFragment", "Failed to update current track artwork", ex);
+                    clearBackgroundArtwork();
                 }
             };
+        }
+
+        private fun loadBackgroundArtwork(request: RequestBuilder<Drawable>, version: Long) {
+            val target = object : CustomTarget<Drawable>(512, 512) {
+                override fun onResourceReady(resource: Drawable, transition: Transition<in Drawable>?) {
+                    if (version != _mediaUpdateVersion || _isHidden)
+                        return;
+
+                    // Keep the displayed resource owned by Glide until its replacement is ready.
+                    val previousTarget = _backgroundTarget;
+                    _backgroundTarget = this;
+                    _pendingBackgroundTarget = null;
+                    _imageBackground.setImageDrawable(resource);
+                    _imageBackground.scaleY = 2.3f;
+                    _imageBackground.alpha = 0.4f;
+                    if (previousTarget != null)
+                        Glide.with(_imageArt).clear(previousTarget);
+                }
+
+                override fun onLoadFailed(errorDrawable: Drawable?) {
+                    if (version == _mediaUpdateVersion && !_isHidden)
+                        clearBackgroundArtwork();
+                }
+
+                override fun onLoadCleared(placeholder: Drawable?) {
+                    if (_backgroundTarget === this) {
+                        _imageBackground.setImageDrawable(null);
+                        _imageBackground.alpha = 0f;
+                        _backgroundTarget = null;
+                    }
+                }
+            };
+            _pendingBackgroundTarget = target;
+            request.transform(CenterCrop(), BlurTransformation(25, 3)).into(target);
+        }
+
+        private fun clearBackgroundArtwork() {
+            _imageBackground.setImageDrawable(null);
+            _imageBackground.alpha = 0f;
+            _backgroundTarget?.let { Glide.with(_imageArt).clear(it); };
+            _backgroundTarget = null;
         }
 
         private fun cancelMediaUpdate() {
@@ -654,6 +694,8 @@ class PlaybackFragment: MainFragment() {
             _mediaUpdateJob?.cancel();
             _mediaUpdateJob = null;
             Glide.with(_imageArt).clear(_imageArt);
+            _pendingBackgroundTarget?.let { Glide.with(_imageArt).clear(it); };
+            _pendingBackgroundTarget = null;
         }
 
         fun onPlayingChanged(isPlaying: Boolean) {
@@ -795,6 +837,7 @@ class PlaybackFragment: MainFragment() {
                 });
                 if(parameter is Track) {
                     _buttonsRating.setRatingsFor(null);
+                    _buttonsRating.visibility = View.INVISIBLE;
                     setRatingFrom(null);
                 }
             }
@@ -837,6 +880,7 @@ class PlaybackFragment: MainFragment() {
         fun cleanup(){
             _isHidden = true;
             cancelMediaUpdate();
+            clearBackgroundArtwork();
             PlaybackEqualizer.controller.onStateChanged.remove(this)
             fragment._player?.unsubscribe(this);
         }
