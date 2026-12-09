@@ -154,6 +154,7 @@ class PlaybackFragment: MainFragment() {
         private val _metadataRows: List<View>;
         private var _displayedMetadata: DisplayMetadata? = null;
         private var _pendingMetadata: DisplayMetadata? = null;
+        private var _pendingTitle: String? = null;
         private val _textTitle: TextView;
         private val _textArtist: TextView;
         private val _textAlbum: TextView;
@@ -239,6 +240,8 @@ class PlaybackFragment: MainFragment() {
 
             _imageArt = findViewById(R.id.image_art);
             _imageBackground = frag.requireActivity().findViewById(R.id.playback_background_top);
+            // Apply background opacity after blending the overlapping artwork layers.
+            _imageBackground.forceHasOverlappingRendering(true);
             _coverArtwork = ArtworkTransition(_imageArt, context.getDrawable(R.drawable.unknown_music));
             _backgroundArtwork = ArtworkTransition(_imageBackground, null, 0.4f, 2.3f);
 
@@ -246,7 +249,7 @@ class PlaybackFragment: MainFragment() {
             _textTitle = findViewById(R.id.text_title);
             _textAlbum = findViewById(R.id.text_album);
             _textArtist = findViewById(R.id.text_artist);
-            _metadataRows = listOf(_textTitle, _textArtist.parent as View, _textAlbum.parent as View);
+            _metadataRows = listOf(_textArtist.parent as View, _textAlbum.parent as View);
 
             _imageArtist = findViewById(R.id.image_artist);
             _imageAlbum = findViewById(R.id.image_album);
@@ -600,7 +603,7 @@ class PlaybackFragment: MainFragment() {
                 _buttonsRating.setRatingsFor(null);
                 _buttonsRating.visibility = View.INVISIBLE;
                 setRatingFrom(null);
-                updateMetadata(DisplayMetadata("", "", "", null, null));
+                updateMetadata("", DisplayMetadata("", "", null, null));
                 return;
             }
 
@@ -625,7 +628,7 @@ class PlaybackFragment: MainFragment() {
                         ?: metadata?.artist?.toString()?.takeIf { it.isNotEmpty() } ?: "Unknown Artist";
                     val albumName = track?.albumLine?.takeIf { it.isNotEmpty() }
                         ?: metadata?.albumTitle?.toString().orEmpty();
-                    updateMetadata(DisplayMetadata(title, artistName, albumName, artist?.score, album?.score));
+                    updateMetadata(title, DisplayMetadata(artistName, albumName, artist?.score, album?.score));
 
                     val image = withContext(Dispatchers.IO) { track?.getImage(true); };
                     val metadataArt: Any? = metadata?.artworkUri ?: metadata?.artworkData;
@@ -667,7 +670,35 @@ class PlaybackFragment: MainFragment() {
             }
         }
 
-        private fun updateMetadata(metadata: DisplayMetadata) {
+        private fun updateTitle(title: String) {
+            if (title == _pendingTitle)
+                return;
+
+            _textTitle.animate().cancel();
+            _textTitle.animate().withEndAction(null);
+            _pendingTitle = null;
+            if (_textTitle.text.toString() == title) {
+                if (_textTitle.alpha != 1f)
+                    _textTitle.animate().alpha(1f).setDuration(60).start();
+                return;
+            }
+            if (_displayedMetadata == null || !_textTitle.isLaidOut || _isHidden) {
+                _textTitle.text = title;
+                _textTitle.alpha = 1f;
+                return;
+            }
+
+            _pendingTitle = title;
+            _textTitle.animate().alpha(0f).setDuration(30).withEndAction {
+                val pending = _pendingTitle ?: return@withEndAction;
+                _pendingTitle = null;
+                _textTitle.text = pending;
+                _textTitle.animate().alpha(1f).setDuration(60).withEndAction(null).start();
+            }.start();
+        }
+
+        private fun updateMetadata(title: String, metadata: DisplayMetadata) {
+            updateTitle(title);
             if (metadata == _pendingMetadata)
                 return;
 
@@ -684,12 +715,10 @@ class PlaybackFragment: MainFragment() {
             }
 
             val changedRows = mutableListOf<View>();
-            if (metadata.title != displayed.title)
-                changedRows.add(_metadataRows[0]);
             if (metadata.artist != displayed.artist)
-                changedRows.add(_metadataRows[1]);
+                changedRows.add(_metadataRows[0]);
             if (metadata.album != displayed.album)
-                changedRows.add(_metadataRows[2]);
+                changedRows.add(_metadataRows[1]);
 
             for (row in _metadataRows) {
                 if (row !in changedRows && row.alpha != 1f)
@@ -718,8 +747,6 @@ class PlaybackFragment: MainFragment() {
         }
 
         private fun applyMetadata(metadata: DisplayMetadata) {
-            if (_textTitle.text.toString() != metadata.title)
-                _textTitle.text = metadata.title;
             if (_textArtist.text.toString() != metadata.artist)
                 _textArtist.text = metadata.artist;
             if (_textAlbum.text.toString() != metadata.album)
@@ -742,6 +769,11 @@ class PlaybackFragment: MainFragment() {
         }
 
         private fun finishMetadataTransition() {
+            _textTitle.animate().cancel();
+            _textTitle.animate().withEndAction(null);
+            _pendingTitle?.let { _textTitle.text = it; };
+            _pendingTitle = null;
+            _textTitle.alpha = 1f;
             for (row in _metadataRows) {
                 row.animate().cancel();
                 row.animate().withEndAction(null);
@@ -751,7 +783,7 @@ class PlaybackFragment: MainFragment() {
             _pendingMetadata = null;
         }
 
-        private data class DisplayMetadata(val title: String, val artist: String, val album: String, val artistRating: Int?, val albumRating: Int?);
+        private data class DisplayMetadata(val artist: String, val album: String, val artistRating: Int?, val albumRating: Int?);
 
         fun setRatingFrom(type: DBPlayableType?) {
             if(type != DBPlayableType.Track && type != null) {
