@@ -38,6 +38,7 @@ import com.futo.music.ui.views.containers.SettingDropdownOptions
 import com.futo.music.ui.views.containers.SettingType
 import com.futo.music.ui.views.containers.SettingsGroup
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -440,6 +441,26 @@ class Settings : FragmentedStorageFileJson() {
         public val version: Int get() = BuildConfig.VERSION_CODE;
         @Setting("Version Type", "The build type", order = 2, type = SettingType.INFO)
         public val versionType: String get() = BuildConfig.FLAVOR;
+
+        @Setting("Changelog", "Changes in the installed version", order = 3)
+        fun showChangelog() {
+            val act = StateApp.instance.activity() ?: return;
+            UIDialogs.appToast("Loading changelog...");
+            act.lifecycleScope.launch {
+                try {
+                    val changelog = withContext(Dispatchers.IO) {
+                        act.getUpdater()?.getChangelog(BuildConfig.VERSION_CODE);
+                    };
+                    UIDialogs.showChangelog(act, BuildConfig.VERSION_CODE, changelog ?: "");
+                }
+                catch (ex: CancellationException) {
+                    throw ex;
+                }
+                catch (ex: Exception) {
+                    UIDialogs.appToast("Failed to load changelog. Please try again.");
+                }
+            }
+        }
 
         @Setting("Check for Updates", "Check if there is a newer version of the app")
         fun checkForUpdates(){

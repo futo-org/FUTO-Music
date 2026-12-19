@@ -51,6 +51,7 @@ class QueueOverlay(context: Context, attrs: AttributeSet? = null) : ConstraintLa
         findViewById<ImageButton>(R.id.button_close).setOnClickListener { onClose.emit(); };
         save.setOnClickListener { savePlaylist(); };
         editor.onTrackIndexClicked.subscribe(onTrackClicked::emit);
+        editor.itemMoveCallback.onRowMoved.subscribe { _, _ -> setCurrentTrack(StateQueue.instance.getCurrentTrack()); };
         editor.onTrackIndexRemoved.subscribe {
             tracks = editor.getTracks();
             updateSummary();
@@ -92,7 +93,17 @@ class QueueOverlay(context: Context, attrs: AttributeSet? = null) : ConstraintLa
     }
 
     fun setCurrentTrack(track: IPlayableTrack?) {
-        val index = StateQueue.instance.getCurrentIndex()?.takeIf { tracks == StateQueue.instance.getQueue() };
+        var index = StateQueue.instance.getCurrentIndex()?.takeIf { tracks == StateQueue.instance.getQueue() };
+        val from = editor.itemMoveCallback.fromPos;
+        val to = editor.itemMoveCallback.toPos;
+        if (index != null && from != null && to != null) {
+            index = when {
+                index == from -> to;
+                from < to && index in (from + 1)..to -> index - 1;
+                to < from && index in to until from -> index + 1;
+                else -> index;
+            };
+        }
         editor.setCurrentTrack(track, index);
         position.text = if (index != null) context.getString(R.string.queue_position, index + 1, tracks.size) else "";
         position.isVisible = index != null;

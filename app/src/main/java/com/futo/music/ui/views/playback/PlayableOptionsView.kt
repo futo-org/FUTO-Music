@@ -15,6 +15,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.futo.music.PlaySettings
+import com.futo.music.dp
 import com.futo.music.R
 import com.futo.music.UIDialogs
 import com.futo.music.audioContainerToExtension
@@ -95,6 +96,13 @@ class PlayableOptionsView: ConstraintLayout {
         _buttonPlay = findViewById(R.id.button_play);
         _buttonPlayNext = findViewById(R.id.button_play_next);
         _buttonQueueAdd = findViewById(R.id.button_queue_add);
+        for (button in listOf(_buttonPlay, _buttonPlayNext, _buttonQueueAdd)) {
+            button.root.layoutParams.width = 90.dp(resources);
+            (button.layoutParams as LinearLayout.LayoutParams).apply {
+                leftMargin = 0;
+                rightMargin = 0;
+            };
+        }
         _textTitle = findViewById(R.id.text_title);
         _textSubtitle = findViewById(R.id.text_playable_subtitle);
         _thumbnailLoader = PlayableThumbnailLoader(findViewById(R.id.image_playable_art));
@@ -416,6 +424,7 @@ class PlayableOptionsView: ConstraintLayout {
 
 
     fun setButtons(playable: IPlayable, parentPlayable: IPlayable? = null) {
+        _buttonQueueAdd.textView.setText(R.string.add_to_queue);
         if(playable is DBTrack) {
             _buttonPlayNext.isVisible = true;
             _buttonQueueAdd.isVisible = true;

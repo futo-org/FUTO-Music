@@ -67,8 +67,13 @@ class Updater {
         if(changelogUrl.isNullOrEmpty())
             return null;
         val result = _client.get(changelogUrl.replace("_VERSION_", version.toString()), mutableMapOf());
-        val respStr = result.body?.string()?.trim();
-        return respStr;
+        return result.body?.use {
+            if (result.code == 404)
+                return null;
+            if (!result.isOk)
+                throw IllegalStateException("Failed to load changelog (${result.code})");
+            it.string().trim();
+        };
     }
 
     fun download(onProgress: (Long, Long, Double)->Unit) {

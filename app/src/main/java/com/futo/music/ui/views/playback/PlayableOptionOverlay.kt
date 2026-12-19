@@ -14,6 +14,7 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import com.futo.music.dp
 import com.futo.music.R
 import com.futo.music.UIDialogs
 import com.futo.music.audioContainerToExtension
@@ -70,6 +71,13 @@ class PlayableOptionOverlay: ConstraintLayout {
         _buttonPlay = findViewById(R.id.button_play);
         _buttonPlayNext = findViewById(R.id.button_play_next);
         _buttonQueueAdd = findViewById(R.id.button_queue_add);
+        for (button in listOf(_buttonPlay, _buttonPlayNext, _buttonQueueAdd)) {
+            button.root.layoutParams.width = 90.dp(resources);
+            (button.layoutParams as LinearLayout.LayoutParams).apply {
+                leftMargin = 0;
+                rightMargin = 0;
+            };
+        }
         _viewBackground = findViewById(R.id.view_background);
         _overlayContainer = findViewById(R.id.overlay_container);
         _textTitle = findViewById(R.id.text_title);
@@ -268,6 +276,7 @@ class PlayableOptionOverlay: ConstraintLayout {
 
 
     fun setButtons(playable: IPlayable) {
+        _buttonQueueAdd.textView.setText(R.string.add_to_queue);
         if(playable is DBTrack) {
             _buttonPlayNext.isVisible = true;
             _buttonQueueAdd.isVisible = true;

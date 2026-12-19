@@ -92,6 +92,7 @@ class MenuBottomBarFragment : BotFragment() {
         @SuppressLint("ViewConstructor")
     class MenuBottomBarView : LinearLayout {
             private val _fragment: MenuBottomBarFragment;
+            private val _announcementDispatcher = Dispatchers.IO.limitedParallelism(1);
             private val _inflater: LayoutInflater;
 
             private val _playerPeek: PlaybackPeekView;
@@ -149,9 +150,13 @@ class MenuBottomBarFragment : BotFragment() {
             }
 
             override fun onAttachedToWindow() {
-                super.onAttachedToWindow();checkForProgressAnnouncement();
-                checkForProgressAnnouncement();
+                super.onAttachedToWindow();
                 StateAnnouncement.instance.onAnnouncementChanged.subscribe(this) {
+                    _fragment.lifecycleScope.launch(_announcementDispatcher) {
+                        checkForProgressAnnouncement();
+                    }
+                }
+                _fragment.lifecycleScope.launch(_announcementDispatcher) {
                     checkForProgressAnnouncement();
                 }
             }

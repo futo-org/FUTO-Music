@@ -20,6 +20,8 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import androidx.media3.session.MediaSession
 import com.futo.music.RootApplication
 import com.futo.music.activities.MainActivity
@@ -205,6 +207,7 @@ class PlaybackService: MediaLibraryService() {
 
         _mediaSession = MediaLibrarySession.Builder(this, player, _callback)
             .build();
+        _lastSessionToken = _mediaSession?.token;
         _mediaSession?.setSessionActivity(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
         }, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT));
@@ -235,6 +238,9 @@ class PlaybackService: MediaLibraryService() {
         PlaybackEqualizer.controller.release()
         PlaybackEqualizer.profiles.setContext(emptyList())
         _mediaSession?.run {
+            StateQueue.instance.onPlayerReleased(player);
+            _lastPlayer = null;
+            _lastSessionToken = null;
             player.release();
             release()
             _mediaSession = null;
@@ -378,6 +384,13 @@ class PlaybackService: MediaLibraryService() {
         var _currentMediaItem: MediaItem? = null;
         var _lastMediaItems: List<MediaItem>? = null;
         var _lastPlayer: Player? = null;
+        private var _lastSessionToken: SessionToken? = null;
+
+        fun resolveLocalPlayer(player: Player): Player {
+            if (player is MediaController && player.connectedToken != null && player.connectedToken == _lastSessionToken)
+                return _lastPlayer ?: player;
+            return player;
+        }
 
         fun getLastPlayer(): Player? {
             return _lastPlayer;
