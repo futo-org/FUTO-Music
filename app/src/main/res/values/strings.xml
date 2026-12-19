@@ -124,4 +124,5 @@
     <string name="playlist_sync_retry">Retry</string>
     <string name="playlist_sync_failed_title">Could not sync: %1$s</string>
     <string name="playlist_sync_failed_message">The file could not be read completely or some tracks are unavailable. Your app playlist has been kept.</string>
+    <string name="dismiss_all_notifications">Dismiss all</string>
 </resources>

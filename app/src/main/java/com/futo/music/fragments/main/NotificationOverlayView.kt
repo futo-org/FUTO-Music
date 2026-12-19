@@ -35,6 +35,7 @@ import kotlin.collections.any
 import kotlin.let
 
 class NotificationOverlayView: ConstraintLayout {
+    private val dismissAll: View;
 
     lateinit var recycler: RecyclerView;
     lateinit var emptyView: NoResultsView;
@@ -48,6 +49,12 @@ class NotificationOverlayView: ConstraintLayout {
 
         recycler = findViewById<RecyclerView>(R.id.container_notifications);
         emptyView = findViewById<NoResultsView>(R.id.no_results);
+        dismissAll = findViewById(R.id.button_dismiss_all);
+        dismissAll.setOnClickListener {
+            scope?.launch(Dispatchers.IO) {
+                StateAnnouncement.instance.deleteAllAnnouncements();
+            }
+        };
         adapterNotifications = recycler.asAny<Announcement, ViewHolder>(RecyclerView.VERTICAL, false, {
 
         });
@@ -69,6 +76,7 @@ class NotificationOverlayView: ConstraintLayout {
                 val adapter = adapterNotifications;
                 val announcements = StateAnnouncement.instance.getVisibleAnnouncements();
                 adapter.adapter.setData(announcements);
+                dismissAll.isVisible = announcements.isNotEmpty();
                 if(announcements.any())
                     emptyView.isVisible = false;
                 else
@@ -78,6 +86,7 @@ class NotificationOverlayView: ConstraintLayout {
         scope = findViewTreeLifecycleOwner()?.lifecycleScope;
         val announcements = StateAnnouncement.instance.getVisibleAnnouncements();
         adapterNotifications.adapter.setData(announcements);
+        dismissAll.isVisible = announcements.isNotEmpty();
 
         if(announcements.any())
             emptyView.isVisible = false;
