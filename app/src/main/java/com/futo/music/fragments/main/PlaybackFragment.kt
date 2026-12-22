@@ -1,5 +1,7 @@
 package com.futo.music.fragments.main
 
+import com.futo.music.seekToNextOrStart
+
 import com.futo.music.images.loadArtwork
 import android.animation.Animator
 import android.animation.AnimatorSet
@@ -358,12 +360,7 @@ class PlaybackFragment: MainFragment() {
                 }
             }
             _buttonRight.setOnClickListener {
-                if(fragment._player?.player?.hasNextMediaItem() ?: false) {
-                    fragment._player?.player?.seekToNextMediaItem();
-                }
-                else if((fragment._player?.player?.mediaItemCount ?: 0) > 1) {
-                    fragment._player?.player?.seekTo(0, 0);
-                }
+                fragment._player?.player?.seekToNextOrStart();
             }
 
             _buttonInfo.setOnClickListener {
@@ -434,9 +431,7 @@ class PlaybackFragment: MainFragment() {
 
                 override fun onSwipeLeft() {
                     super.onSwipeLeft();
-                    if(fragment._player?.player?.hasNextMediaItem() ?: false) {
-                        fragment._player?.player?.seekToNextMediaItem();
-                    }
+                    fragment._player?.player?.seekToNextOrStart();
                 }
             });
 

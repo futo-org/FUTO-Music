@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -23,6 +24,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.session.MediaSession
+import com.futo.music.seekToNextOrStart
 import com.futo.music.RootApplication
 import com.futo.music.activities.MainActivity
 import com.futo.music.logging.Logger
@@ -205,7 +207,28 @@ class PlaybackService: MediaLibraryService() {
         _lastPlayer = player;
         _player = player;
 
-        _mediaSession = MediaLibrarySession.Builder(this, player, _callback)
+        val sessionPlayer = object : ForwardingSimpleBasePlayer(player) {
+            override fun getState(): State {
+                val state = super.getState();
+                if (player.mediaItemCount <= 1)
+                    return state;
+                val commands = state.availableCommands.buildUpon()
+                    .add(Player.COMMAND_SEEK_TO_NEXT)
+                    .add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                    .build();
+                return state.buildUpon().setAvailableCommands(commands).build();
+            }
+
+            override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+                if ((seekCommand == Player.COMMAND_SEEK_TO_NEXT || seekCommand == Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                    && !player.hasNextMediaItem() && player.mediaItemCount > 1) {
+                    player.seekToNextOrStart();
+                    return Futures.immediateVoidFuture();
+                }
+                return super.handleSeek(mediaItemIndex, positionMs, seekCommand);
+            }
+        };
+        _mediaSession = MediaLibrarySession.Builder(this, sessionPlayer, _callback)
             .build();
         _lastSessionToken = _mediaSession?.token;
         _mediaSession?.setSessionActivity(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).apply {
@@ -238,7 +261,7 @@ class PlaybackService: MediaLibraryService() {
         PlaybackEqualizer.controller.release()
         PlaybackEqualizer.profiles.setContext(emptyList())
         _mediaSession?.run {
-            StateQueue.instance.onPlayerReleased(player);
+            StateQueue.instance.onPlayerReleased(_player ?: player);
             _lastPlayer = null;
             _lastSessionToken = null;
             player.release();

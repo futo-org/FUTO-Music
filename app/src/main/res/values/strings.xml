@@ -125,4 +125,13 @@
     <string name="playlist_sync_failed_title">Could not sync: %1$s</string>
     <string name="playlist_sync_failed_message">The file could not be read completely or some tracks are unavailable. Your app playlist has been kept.</string>
     <string name="dismiss_all_notifications">Dismiss all</string>
+    <string name="collection_scroll_rating">%1$d ★</string>
+    <string name="sort_alphabetic">Alphabetic</string>
+    <string name="sort_added">Added</string>
+    <string name="sort_played">Last played</string>
+    <string name="sort_track_count">Track count</string>
+    <string name="sort_play_count">Play count</string>
+    <string name="sort_rating">Rating</string>
+    <string name="sort_direction_ascending">Ascending. Switch to descending</string>
+    <string name="sort_direction_descending">Descending. Switch to ascending</string>
 </resources>

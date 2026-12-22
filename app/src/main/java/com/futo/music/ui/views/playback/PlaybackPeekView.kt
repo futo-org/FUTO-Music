@@ -1,5 +1,6 @@
 package com.futo.music.ui.views.playback
 
+import com.futo.music.seekToNextOrStart
 import com.futo.music.images.loadArtwork
 import android.view.MotionEvent
 import android.view.ViewConfiguration
@@ -95,7 +96,7 @@ class PlaybackPeekView: ConstraintLayout {
             }
         }
         _buttonNext.setOnClickListener {
-            _player?.player?.seekToNextMediaItem();
+            _player?.player?.seekToNextOrStart();
         }
         _buttonClose.setOnClickListener {
             _player?.player?.stop();

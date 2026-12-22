@@ -37,6 +37,7 @@ object CollectionScrollLabel {
                 val count = item.getItemCount()
                 context.resources.getQuantityString(R.plurals.collection_scroll_tracks, count, NumberFormat.getIntegerInstance(locale).format(count))
             }
+            SortDropdownType.Rating, SortDropdownType.RatingDesc -> context.getString(R.string.collection_scroll_rating, item.score / 20)
             SortDropdownType.Plays, SortDropdownType.PlaysDesc -> {
                 val plays = (item as? DBTrack)?.plays ?: 0
                 context.resources.getQuantityString(R.plurals.collection_scroll_plays, plays, NumberFormat.getIntegerInstance(locale).format(plays))

@@ -8,6 +8,7 @@ import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.View
+import androidx.media3.common.Player
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.futo.music.activities.MainActivity
@@ -177,6 +178,8 @@ fun List<IPlayable>.sort(sortType: SortDropdownType?): List<IPlayable> {
         SortDropdownType.CountDesc -> this.sortedByDescending { it.getItemCount() }
         SortDropdownType.Plays -> this.sortedBy { if(it is DBTrack) it.plays else 0 };
         SortDropdownType.PlaysDesc -> this.sortedByDescending { if(it is DBTrack) it.plays else 0 };
+        SortDropdownType.Rating -> this.sortedBy { it.score };
+        SortDropdownType.RatingDesc -> this.sortedByDescending { it.score };
     }
 }
 
@@ -424,4 +427,10 @@ fun IPlayable.isInFiles(): Boolean {
         else true;
     }
     else return true //Ignore this if setting not enabled
+}
+fun Player.seekToNextOrStart() {
+    if (hasNextMediaItem())
+        seekToNextMediaItem();
+    else if (mediaItemCount > 1)
+        seekTo(currentTimeline.getFirstWindowIndex(shuffleModeEnabled), 0);
 }

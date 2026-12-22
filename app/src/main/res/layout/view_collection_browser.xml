@@ -15,7 +15,7 @@
         app:SearchBarView_hint="@string/hint_filter"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/collection_sort" />
+        app:layout_constraintEnd_toStartOf="@id/collection_sort_direction" />
 
     <com.futo.music.ui.views.general.SortDropdown
         android:id="@+id/collection_sort"
@@ -28,6 +28,19 @@
         app:layout_constraintTop_toTopOf="@id/collection_search"
         app:layout_constraintBottom_toBottomOf="@id/collection_search"
         app:layout_constraintEnd_toStartOf="@id/collection_toggle" />
+
+    <ImageButton
+        android:id="@+id/collection_sort_direction"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginEnd="6dp"
+        android:contentDescription="@string/sort_direction_ascending"
+        android:background="@drawable/background_bar_transparant_71_light_round_4dp"
+        android:src="@drawable/ic_sort"
+        app:tint="?attr/colorControlNormal"
+        app:layout_constraintTop_toTopOf="@id/collection_search"
+        app:layout_constraintBottom_toBottomOf="@id/collection_search"
+        app:layout_constraintEnd_toStartOf="@id/collection_sort" />
 
     <ImageButton
         android:id="@+id/collection_toggle"

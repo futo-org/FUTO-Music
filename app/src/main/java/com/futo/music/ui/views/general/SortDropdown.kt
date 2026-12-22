@@ -12,32 +12,36 @@ import android.widget.TextView
 import com.futo.music.R
 import com.futo.music.constructs.Event1
 
-enum class SortDropdownType {
+enum class SortDropdownType(private val ascending: SortDropdownType? = null) {
     Alphabetic,
-    AlphabeticDesc,
+    AlphabeticDesc(Alphabetic),
     Added,
-    AddedDesc,
+    AddedDesc(Added),
     Played,
-    PlayedDesc,
+    PlayedDesc(Played),
     Count,
-    CountDesc,
+    CountDesc(Count),
     Plays,
-    PlaysDesc
+    PlaysDesc(Plays),
+    Rating,
+    RatingDesc(Rating);
+
+    val isDescending: Boolean get() = ascending != null;
+    val ascendingType: SortDropdownType get() = ascending ?: this;
+
+    fun withDirection(descending: Boolean): SortDropdownType =
+        if (descending) entries.first { it.ascending == ascendingType } else ascendingType;
 }
 
 class SortDropdown: androidx.appcompat.widget.AppCompatSpinner {
 
     companion object {
         val OPTIONS = listOf(SortDropdownType.Alphabetic,
-            SortDropdownType.AlphabeticDesc,
             SortDropdownType.Added,
-            SortDropdownType.AddedDesc,
             SortDropdownType.Played,
-            SortDropdownType.PlayedDesc,
             SortDropdownType.Count,
-            SortDropdownType.CountDesc,
             SortDropdownType.Plays,
-            SortDropdownType.PlaysDesc
+            SortDropdownType.Rating
             );
     }
 
@@ -65,7 +69,7 @@ class SortDropdown: androidx.appcompat.widget.AppCompatSpinner {
     }
 
     fun setSelected(type: SortDropdownType) {
-        super.setSelection(availableOptions.indexOf(type));
+        super.setSelection(availableOptions.indexOf(type.ascendingType));
     }
 
     private fun getDropdownOptions(cats: List<SortDropdownType>): IconSpinnerAdapter {
@@ -74,16 +78,12 @@ class SortDropdown: androidx.appcompat.widget.AppCompatSpinner {
 
         for(option in cats) {
             val result = when(option) {
-                SortDropdownType.Alphabetic -> SpinnerItem(R.drawable.ic_alphabetic, "Alphabetic (Asc)");
-                SortDropdownType.AlphabeticDesc -> SpinnerItem(R.drawable.ic_alphabetic, "Alphabetic (Desc)");
-                SortDropdownType.Added -> SpinnerItem(R.drawable.ic_date, "Added (Oldest)");
-                SortDropdownType.AddedDesc -> SpinnerItem(R.drawable.ic_date, "Added (Newest)");
-                SortDropdownType.Played -> SpinnerItem(R.drawable.ic_played, "Played (Oldest)");
-                SortDropdownType.PlayedDesc -> SpinnerItem(R.drawable.ic_played, "Played (Newest)");
-                SortDropdownType.Count -> SpinnerItem(R.drawable.ic_count, "Count (Asc)");
-                SortDropdownType.CountDesc -> SpinnerItem(R.drawable.ic_count, "Count (Desc)");
-                SortDropdownType.Plays -> SpinnerItem(R.drawable.ic_play_tinted, "Plays (Asc)");
-                SortDropdownType.PlaysDesc -> SpinnerItem(R.drawable.ic_play_tinted, "Plays (Desc)");
+                SortDropdownType.Alphabetic -> SpinnerItem(R.drawable.ic_alphabetic, context.getString(R.string.sort_alphabetic));
+                SortDropdownType.Added -> SpinnerItem(R.drawable.ic_date, context.getString(R.string.sort_added));
+                SortDropdownType.Played -> SpinnerItem(R.drawable.ic_played, context.getString(R.string.sort_played));
+                SortDropdownType.Count -> SpinnerItem(R.drawable.ic_count, context.getString(R.string.sort_track_count));
+                SortDropdownType.Plays -> SpinnerItem(R.drawable.ic_play_tinted, context.getString(R.string.sort_play_count));
+                SortDropdownType.Rating -> SpinnerItem(R.drawable.ic_star_filled, context.getString(R.string.sort_rating));
                 else -> null
             }
             if(result != null)

@@ -29,6 +29,7 @@ class CollectionBrowserView(context: Context, attrs: AttributeSet? = null) : Con
     private var emptyMessage = context.getString(R.string.collection_empty_message)
     private var loading = false
     private val sortDropdown: SortDropdown
+    private val sortDirection: ImageButton
     private val toggleList: ImageButton
     private val count: TextView
     private val emptyView: NoResultsView
@@ -44,6 +45,7 @@ class CollectionBrowserView(context: Context, attrs: AttributeSet? = null) : Con
         search = findViewById(R.id.collection_search)
         grid = findViewById(R.id.collection_grid)
         sortDropdown = findViewById(R.id.collection_sort)
+        sortDirection = findViewById(R.id.collection_sort_direction)
         toggleList = findViewById(R.id.collection_toggle)
         count = findViewById(R.id.collection_count)
         emptyView = findViewById(R.id.collection_empty)
@@ -55,11 +57,12 @@ class CollectionBrowserView(context: Context, attrs: AttributeSet? = null) : Con
         search.onChange.subscribe { render() }
         sortDropdown.setSelected(selectedSort)
         sortDropdown.onSelectedChanged.subscribe {
-            if (selectedSort != it) {
-                selectedSort = it
+            if (selectedSort.ascendingType != it) {
+                selectedSort = it.withDirection(it != SortDropdownType.Alphabetic)
                 render()
             }
         }
+        sortDirection.setOnClickListener { setSort(selectedSort.withDirection(!selectedSort.isDescending)) }
         toggleList.setOnClickListener { setListView(!grid.gridSettings.listView) }
         grid.onClick.subscribe { onClick.emit(it) }
         grid.onLongClick.subscribe { onLongClick.emit(it) }
@@ -70,9 +73,9 @@ class CollectionBrowserView(context: Context, attrs: AttributeSet? = null) : Con
         contents = items
         loading = false
         val options = if (tracksOnly) SortDropdown.OPTIONS.filter {
-            it != SortDropdownType.Count && it != SortDropdownType.CountDesc
+            it != SortDropdownType.Count
         } else SortDropdown.OPTIONS
-        if (selectedSort !in options) selectedSort = SortDropdownType.Alphabetic
+        if (selectedSort.ascendingType !in options) selectedSort = SortDropdownType.Alphabetic
         if (sortDropdown.availableOptions != options) sortDropdown.setFilters(options)
         sortDropdown.setSelected(selectedSort)
         render()
@@ -143,6 +146,9 @@ class CollectionBrowserView(context: Context, attrs: AttributeSet? = null) : Con
     }
 
     private fun render() {
+        sortDirection.scaleY = if (selectedSort.isDescending) 1f else -1f
+        sortDirection.contentDescription = context.getString(
+            if (selectedSort.isDescending) R.string.sort_direction_descending else R.string.sort_direction_ascending)
         if (loading) return
         val query = search.getText().trim()
         val visible = contents.filter { it.isInFiles() && it.name.contains(query, ignoreCase = true) }.sort(selectedSort)
